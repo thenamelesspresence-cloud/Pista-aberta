@@ -52,16 +52,21 @@ async function noticias() {
           return x ? x[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "";
         };
         const u = campo("link"), t = decod(campo("title")), d = Date.parse(campo("pubDate")) || 0;
+        const resumo = decod(campo("description") || campo("content:encoded") || campo("summary"));
         if (!/^https:\/\//.test(u) || !t) continue;
         if (f.filtro && !u.includes(f.filtro)) continue;
-        itens.push({ t, u, d, nome: f.nome });
+        itens.push({ t, u, d, nome: f.nome, resumo });
       }
     } catch (e) { console.warn("Feed falhou:", f.nome, e.message); }
   }
   if (!itens.length) return console.log("Notícias: nada novo, mantive o ficheiro anterior.");
   itens.sort((a, b) => b.d - a.d);
   await gravar("news.json", itens.slice(0, 12).map((i) => ({
-    t: i.t, u: i.u, s: i.nome + (i.d ? " · " + data.format(new Date(i.d)) : ""),
+    t: i.t,
+    u: i.u,
+    s: i.nome,
+    d: i.d ? new Date(i.d).toISOString() : "",
+    summary: i.resumo,
   })));
   console.log("Notícias:", Math.min(itens.length, 12));
 }

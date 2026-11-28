@@ -3,9 +3,10 @@
 Site estático (HTML + JSON). Sem frameworks nem dependências.
 
 ## Estrutura
-- `site/index.html` — a página (contagem decrescente, calendário, notícias)
+- `site/index.html` — a página inicial (contagem decrescente e equipas)
+- `site/noticias.html` — jornal digital, com arquivo local das últimas 200 notícias por navegador
 - `site/data/weekends.json` — fins de semana e horas das sessões (em UTC; o site mostra hora de Lisboa)
-- `site/data/news.json` — notícias mostradas
+- `site/data/news.json` — novidades e resumos recolhidos dos feeds RSS
 - `site/data/feeds.json` — feeds RSS de onde vêm as notícias (podes acrescentar mais)
 - `scripts/update.mjs` — atualiza o calendário (API Jolpica-F1) e as notícias (feeds)
 - `.github/workflows/atualizar.yml` — corre o script de hora a hora e guarda as alterações

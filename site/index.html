@@ -21,16 +21,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system
 .wrap{max-width:1140px;margin:0 auto;padding:0 22px}
 .disp{font-style:italic;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.98;margin:0}
 
-/* navegação */
-.nav{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
-.logo{font-size:21px;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
-.logo i{display:inline-block;width:26px;height:14px;background:var(--team);transform:skewX(-24deg)}
-.nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0}
-.nav a.l{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
-.nav a.l:hover,.nav a.l:focus-visible{color:var(--ink)}
-@media(max-width:700px){.nav ul{display:none}}
-
 /* herói */
 .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
 .hero-bg{position:absolute;inset:0;background:
@@ -93,17 +83,6 @@ section{padding:62px 0 8px}
 .team .t{position:relative;font-size:19px;font-weight:800;font-style:italic;font-stretch:118%;text-transform:uppercase;line-height:1.05}
 .team:hover{transform:translateY(-4px);border-color:var(--c)}
 
-/* notícias */
-.news{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.news li{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--line);transition:border-color .2s}
-.news li:hover{border-top-color:var(--team)}
-.news li:first-child{grid-column:1/-1;border-top:3px solid var(--team);background:linear-gradient(120deg,color-mix(in srgb,var(--team) 14%,var(--panel)),var(--panel) 70%)}
-.news a{display:block;height:100%;padding:20px 22px;color:var(--ink);text-decoration:none}
-.news .tt{font-size:19px;font-weight:700;line-height:1.25}
-.news li:first-child .tt{font-size:clamp(24px,3.6vw,38px);font-style:italic;font-weight:800;font-stretch:118%;text-transform:uppercase;line-height:1.05}
-.news .src{display:block;margin-top:12px;font-size:13px;color:var(--muted);letter-spacing:.04em}
-.news a:hover .tt,.news a:focus-visible .tt{color:var(--team)}
-
 /* destaque 2027 */
 .bandeira{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;background:var(--team);color:#fff;padding:22px 26px;clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,0 100%)}
 .bandeira b{font-size:clamp(20px,3vw,30px)}
@@ -112,17 +91,7 @@ footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);colo
 </style>
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="logo disp" href="#proxima"><i></i>Pista Aberta</a>
-  <ul>
-    <li><a class="l" href="#proxima">Próxima</a></li>
-    <li><a class="l" href="calendario.html">Calendário</a></li>
-    <li><a class="l" href="equipas.html">Equipas</a></li>
-    <li><a class="l" href="resultados.html">Resultados</a></li>
-    <li><a class="l" href="live.html">Live</a></li>
-    <li><a class="l" href="#noticias">Notícias</a></li>
-  </ul>
-</div></header>
+<header class="nav"></header>
 
 <main>
 <div class="hero" id="proxima">
@@ -164,11 +133,6 @@ footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);colo
   <div class="teams" id="teams"></div>
 </div></section>
 
-<section id="noticias"><div class="wrap">
-  <div class="sec-h"><h2 class="disp">Notícias</h2><p>Recolhidas automaticamente de feeds RSS</p></div>
-  <ul class="news" id="news"></ul>
-</div></section>
-
 <section><div class="wrap">
   <div class="bandeira"><b class="disp">Grande Prémio de Portugal 2027</b><span>18 a 20 de junho de 2027</span></div>
 </div></section>
@@ -176,6 +140,7 @@ footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);colo
 
 <footer><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários. Horários com a etiqueta “a confirmar” ainda não têm confirmação oficial cruzada.</div></footer>
 
+<script src="navbar.js"></script>
 <script>
 var D = document;
 function $(i){ return D.getElementById(i); }
@@ -192,13 +157,13 @@ var im = new Image();
 im.onload = function(){ D.body.classList.add("tem-foto"); };
 im.src = "img/hero.jpg";
 
-Promise.all([json("data/weekends.json", null), json("data/news.json", []), json("data/equipas.json", [])]).then(function(r){
+Promise.all([json("data/weekends.json", null), json("data/equipas.json", [])]).then(function(r){
   if (!r[0]) {
     $("next-title").textContent = "Não foi possível carregar os dados";
     $("next-sub").textContent = "Abre o site através de um servidor (ver README).";
     return;
   }
-  init(r[0], r[1], r[2]);
+  init(r[0], r[1]);
 });
 
 function code(n){
@@ -210,7 +175,7 @@ function code(n){
   return "GP";
 }
 
-function init(WEEKENDS, NEWS, TEAMS){
+function init(WEEKENDS, TEAMS){
   TEAMS.forEach(function(e){ if (e.favorita && HEX.test(e.cor)) D.documentElement.style.setProperty("--team", e.cor); });
 
   var all = [], box = $("weekends");
@@ -247,16 +212,6 @@ function init(WEEKENDS, NEWS, TEAMS){
     c.appendChild(el("div", "n", String(i + 1).padStart(2, "0")));
     c.appendChild(el("div", "t", e.nome));
     tb.appendChild(c);
-  });
-
-  var nl = $("news");
-  NEWS.forEach(function(n){
-    if (!/^https:\/\//.test(n.u)) return;
-    var li = el("li"), a = el("a");
-    a.href = n.u; a.target = "_blank"; a.rel = "noopener";
-    a.appendChild(el("span", "tt", n.t));
-    a.appendChild(el("span", "src", n.s + " ↗"));
-    li.appendChild(a); nl.appendChild(li);
   });
 
   var count = $("count");

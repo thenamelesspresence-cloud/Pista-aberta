@@ -21,16 +21,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system
 .wrap{max-width:1140px;margin:0 auto;padding:0 22px}
 .disp{font-style:italic;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.98;margin:0}
 
-/* navegação */
-.nav{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
-.logo{font-size:21px;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
-.logo i{display:inline-block;width:26px;height:14px;background:var(--team);transform:skewX(-24deg)}
-.nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0}
-.nav a.l{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
-.nav a.l:hover,.nav a.l:focus-visible,.nav a.l.ativo{color:var(--ink)}
-@media(max-width:700px){.nav ul{gap:14px}.nav a.l{font-size:12px}}
-
 /* cabeçalho e controlos */
 .resultados-sec{padding:48px 0 64px}
 .resultados-sec h1{font-size:clamp(28px,4vw,42px);margin-bottom:8px}
@@ -77,15 +67,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system
 </style>
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="logo disp" href="index.html#proxima"><i></i>Pista Aberta</a>
-  <ul>
-    <li><a class="l" href="index.html#proxima">Próxima</a></li>
-    <li><a class="l" href="index.html#calendario">Calendário</a></li>
-    <li><a class="l" href="equipas.html">Equipas</a></li>
-    <li><a class="l ativo" href="resultados.html">Resultados</a></li>
-  </ul>
-</div></header>
+<header class="nav"></header>
 
 <main class="wrap resultados-sec">
   <h1 class="disp">Resultados da Temporada</h1>
@@ -128,6 +110,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system
 
 <footer class="rodape"><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
 
+<script src="navbar.js"></script>
 <script src="equipas-data.js"></script>
 <script src="resultados.js?v=1"></script>
 </body>
