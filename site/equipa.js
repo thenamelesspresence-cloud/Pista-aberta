@@ -24,7 +24,7 @@ if (!t) {
   const imagemCarro = new Image();
   imagemCarro.alt = `Monolugar ${t.nome}`;
   if (t.carFlip) imagemCarro.style.transform = "scaleX(-1)";
-  imagemCarro.onerror = () => { carro.hidden = true; };
+  imagemCarro.onerror = () => { carro.style.display = "none"; };
   imagemCarro.src = t.carro;
   carro.appendChild(imagemCarro);
   $("logo").innerHTML = `<img src="img/logos/${esc(t.slug)}.svg" alt="Logótipo ${esc(t.nome)}"
