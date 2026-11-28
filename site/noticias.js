@@ -87,7 +87,7 @@
       title: title,
       source: source,
       date: dateValue(textValue(raw.date, raw.publishedAt, raw.pubDate, raw.d), embeddedDate ? embeddedDate[2] : textValue(raw.s, raw.source)),
-      summary: plainText(textValue(raw.summary, raw.description, raw.contentSnippet, raw.content, raw.descriptionText)),
+      summary: plainText(textValue(raw.summary, raw.resumo, raw.description, raw.contentSnippet, raw.content, raw.descriptionText)),
       image: image,
       tipo: raw.tipo === "video" || videoId ? "video" : "noticia",
       videoId: videoId
@@ -362,7 +362,7 @@
   archive = saved.slice();
   renderFeed();
 
-  fetch("data/news.json")
+  fetch("data/news.json", { cache: "no-store" })
     .then(function(response) {
       if (!response.ok) throw new Error("Não foi possível sincronizar o feed de notícias.");
       return response.json();

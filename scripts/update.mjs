@@ -11,13 +11,28 @@ const pedir = async (u) => {
   return r;
 };
 const decod = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'")
+  .replace(/&nbsp;/gi, " ")
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
   .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const atributo = (tag, nome) => {
   const x = tag && tag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])(.*?)\\1`, "i"));
   return x ? decod(x[2]) : "";
 };
 
-async function imagemOpenGraph(url, feedUrl) {
+const textoHtml = (html) => decod(String(html || ""))
+  .replace(/<!\[CDATA\[|\]\]>/g, "")
+  .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+  .replace(/<[^>]*>/g, " ")
+  .replace(/&nbsp;|&#160;/gi, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+
+const limitarResumo = (text) => {
+  const chars = Array.from(text);
+  return chars.length > 220 ? chars.slice(0, 217).join("").trimEnd() + "..." : text;
+};
+
+async function detalhesArtigo(url, feedUrl) {
   let artigo;
   try {
     artigo = new URL(url);
@@ -25,37 +40,62 @@ async function imagemOpenGraph(url, feedUrl) {
     const host = artigo.hostname.toLowerCase();
     const ipAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
     if (artigo.protocol !== "https:" || artigo.hostname !== feed.hostname || artigo.username || artigo.password
-      || ipAddress || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return "";
-  } catch {
-    return "";
+      || ipAddress || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+      console.warn("URL do artigo ignorado fora do domínio HTTPS do feed:", url);
+      return { image: "", summary: "" };
+    }
+  } catch (error) {
+    console.warn("URL de artigo inválido:", url, error.message);
+    return { image: "", summary: "" };
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
     const response = await fetch(artigo.href, {
-      headers: { "user-agent": "pista-aberta/1.0", "accept": "text/html" },
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "accept": "text/html",
+      },
       redirect: "manual",
       signal: controller.signal,
     });
-    if (!response.ok) return "";
+    if (!response.ok) {
+      console.warn("Artigo indisponível:", artigo.href, response.status);
+      return { image: "", summary: "" };
+    }
     const html = await response.text();
+    let image = "";
     for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
       const property = atributo(tag[0], "property").toLowerCase();
       const name = atributo(tag[0], "name").toLowerCase();
       if (property !== "og:image" && name !== "og:image" && property !== "twitter:image" && name !== "twitter:image") continue;
       const content = atributo(tag[0], "content");
       if (!content) continue;
-      const image = new URL(content, artigo.href);
-      if (image.protocol === "https:") return image.href;
+      try {
+        const candidate = new URL(content, artigo.href);
+        if (candidate.protocol !== "https:") continue;
+        image = candidate.href;
+        break;
+      } catch (error) {
+        console.warn("Imagem OG inválida:", artigo.href, error.message);
+      }
     }
+    const body = (html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || html;
+    const articleBody = (body.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) || [])[1]
+      || (body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i) || [])[1]
+      || body;
+    const paragraph = [...articleBody.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((match) => textoHtml(match[1]))
+      .find(Boolean) || "";
+    return { image, summary: limitarResumo(paragraph) };
   } catch (error) {
-    const motivo = error.name === "AbortError" ? "timeout aos 4 s" : error.message;
-    console.warn("Imagem OG indisponível:", artigo.href, motivo);
+    const motivo = error.name === "AbortError" ? "timeout aos 5 s" : error.message;
+    console.warn("Dados do artigo indisponíveis:", artigo.href, motivo);
+    return { image: "", summary: "" };
   } finally {
     clearTimeout(timeout);
   }
-  return "";
 }
 
 async function calendario() {
@@ -101,7 +141,8 @@ async function noticias() {
         const u = decod(campo("link") || atributo(linkTag, "href"));
         const t = decod(campo("title"));
         const d = Date.parse(campo("pubDate") || campo("published")) || 0;
-        const resumo = decod(campo("description") || campo("content:encoded") || campo("summary") || campo("media:description"));
+        const descricao = decod(campo("description") || campo("content:encoded") || campo("summary") || campo("media:description"));
+        const resumo = textoHtml(descricao);
         const videoId = campo("yt:videoId") || (u.match(/[?&]v=([A-Za-z0-9_-]{11})/) || [])[1] || "";
         const mediaTags = [...bloco.matchAll(/<(media:thumbnail|media:content)\b[^>]*>/gi)];
         const mediaImages = mediaTags.map((tag) => {
@@ -116,7 +157,7 @@ async function noticias() {
         const enclosureTag = (bloco.match(/<enclosure\b[^>]*>/i) || [])[0];
         const enclosureUrl = atributo(enclosureTag, "url");
         const enclosureType = atributo(enclosureTag, "type");
-        const descriptionImage = resumo.match(/<img\b[^>]*>/i);
+        const descriptionImage = descricao.match(/<img\b[^>]*>/i);
         const image = mediaImage
           || (/^image\//i.test(enclosureType) || /\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(enclosureUrl) ? enclosureUrl : "")
           || (descriptionImage && (atributo(descriptionImage[0], "src") || atributo(descriptionImage[0], "data-src")))
@@ -144,8 +185,10 @@ async function noticias() {
   await Promise.all(recentes.map(async (item) => {
     if (item.tipo === "video" && item.videoId) {
       item.image = `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
-    } else if (!item.image) {
-      item.image = await imagemOpenGraph(item.u, item.feedUrl);
+    } else if (!item.image || !item.resumo) {
+      const detalhes = await detalhesArtigo(item.u, item.feedUrl);
+      item.image = item.image || detalhes.image;
+      item.resumo = item.resumo || detalhes.summary;
     }
   }));
   await gravar("news.json", recentes.map((i) => ({
