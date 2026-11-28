@@ -1,363 +1,84 @@
 <!DOCTYPE html>
-<html lang="pt-PT" class="jornal-document">
+<html lang="pt-PT" class="pitwall-document">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Notícias · Pista Aberta</title>
+<title>Pit Wall Feed · Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body class="jornal-page">
+<body class="pitwall-page">
 <header class="nav"></header>
 
-<main class="wrap news-page">
-  <section id="noticias">
-    <div class="sec-h">
+<main class="pitwall-main">
+  <section aria-labelledby="pitwall-title">
+    <div class="pitwall-heading">
       <div>
-        <p class="edition-kicker">Paddock journal · edição digital</p>
-        <h1 class="disp">Jornal de Paddock</h1>
+        <p class="pitwall-eyebrow">F1 / GARAGEM / TELEMETRIA</p>
+        <h1 id="pitwall-title">Pit Wall Feed</h1>
       </div>
-      <p>Notícias de F1 · arquivo atualizado a partir de feeds RSS</p>
+      <p>Notícias e vídeos oficiais para a equipa de engenharia.</p>
     </div>
-    <div class="edition-bar" aria-label="Navegação pelas edições">
-      <button id="edition-prev" class="edition-button" type="button" aria-label="Ver edição anterior">← Anterior</button>
-      <label class="edition-picker" for="edition-select">Edição
-        <select id="edition-select" aria-label="Selecionar edição"></select>
-      </label>
-      <button id="edition-next" class="edition-button" type="button" aria-label="Ver edição seguinte">Seguinte →</button>
-      <p id="edition-label" class="edition-label" aria-live="polite"></p>
+
+    <div class="pitwall-status" aria-live="polite">
+      <span class="status-pip" aria-hidden="true"></span>
+      <strong>PIT WALL FEED</strong>
+      <span class="status-separator">•</span>
+      <span id="sync-status">LIVE SYNC · A SINCRONIZAR</span>
+      <span class="status-separator">•</span>
+      <b id="archive-count">000 / 200 REGISTOS EM ARQUIVO</b>
     </div>
-    <p id="news-status" class="news-status" role="status" aria-live="polite"></p>
-    <article id="news-feature" class="news-feature"></article>
-    <ul id="news-list" class="news-grid"></ul>
-    <p id="news-empty" class="news-empty" hidden>O arquivo ainda não tem notícias disponíveis.</p>
+
+    <nav class="pitwall-filters" aria-label="Filtrar registos">
+      <button class="pitwall-filter" type="button" data-filter="todos" aria-pressed="true">TODOS <span class="filter-count" id="count-all">0</span></button>
+      <button class="pitwall-filter" type="button" data-filter="noticia" aria-pressed="false">NOTÍCIAS <span class="filter-count" id="count-news">0</span></button>
+      <button class="pitwall-filter" type="button" data-filter="video" aria-pressed="false">VÍDEOS F1 <span class="filter-count" id="count-video">0</span></button>
+    </nav>
+
+    <p id="feed-message" class="feed-message" role="status" aria-live="polite"></p>
+    <div id="telemetry-grid" class="telemetry-grid"></div>
+    <p id="feed-empty" class="feed-empty" hidden>SEM REGISTOS PARA ESTE FILTRO.</p>
   </section>
 </main>
 
-<div id="reader-dialog" class="reader-overlay" role="dialog" aria-modal="true" aria-labelledby="reader-title" hidden>
-  <div class="reader-panel">
-    <button id="reader-close" class="reader-close" type="button" aria-label="Fechar jornal">×</button>
-    <div class="reader-spread">
-      <button id="reader-older" class="reader-turn" type="button" aria-label="Abrir notícia anterior, mais antiga">←</button>
-      <div class="book">
-        <aside class="book-left" aria-hidden="true">
-          <span class="book-brand">Pista Aberta</span>
-          <span class="book-rule"></span>
-          <span class="book-section">Arquivo de paddock</span>
-          <span class="book-caption">A história da temporada, página a página.</span>
-        </aside>
-        <article id="reader-page" class="book-right">
-          <div class="reader-page-head">
-            <span>Jornal de Paddock</span>
-            <span id="reader-page-number"></span>
-          </div>
-          <h2 id="reader-title"></h2>
-          <p id="reader-byline" class="reader-byline"></p>
-          <div class="reader-rule"></div>
-          <h3>Resumo do feed</h3>
-          <p id="reader-summary" class="reader-summary"></p>
-          <a id="reader-source-link" class="reader-source-link" target="_blank" rel="noopener noreferrer">Ler artigo completo na fonte ↗</a>
-        </article>
+<div id="monitor-overlay" class="monitor-overlay" hidden>
+  <section class="monitor-panel" role="dialog" aria-modal="true" aria-labelledby="monitor-title">
+    <header class="monitor-top">
+      <div class="monitor-titlebar">
+        <span class="monitor-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>PIT WALL / MONITOR DE DADOS</span>
       </div>
-      <button id="reader-newer" class="reader-turn" type="button" aria-label="Abrir notícia seguinte, mais recente">→</button>
+      <span id="monitor-code" class="monitor-id">REG. #000</span>
+      <button id="monitor-close" class="monitor-close" type="button" aria-label="Fechar monitor">×</button>
+    </header>
+    <div class="monitor-view">
+      <div id="monitor-visual" class="monitor-visual"></div>
+      <div class="monitor-data">
+        <p id="monitor-kind" class="pitwall-kicker"></p>
+        <h2 id="monitor-title"></h2>
+        <p id="monitor-meta" class="monitor-meta"></p>
+        <p class="monitor-summary-label">Resumo de transmissão</p>
+        <p id="monitor-summary" class="monitor-summary"></p>
+        <a id="monitor-source" class="monitor-source" target="_blank" rel="noopener noreferrer">ABRIR FONTE EXTERNA ↗</a>
+      </div>
     </div>
-    <p class="reader-help">Usa ← e → no teclado para virar as páginas · Esc para fechar</p>
-  </div>
+    <footer class="monitor-bottom">
+      <span>NAVEGAÇÃO DE REGISTOS</span>
+      <div class="monitor-nav">
+        <button id="monitor-previous" type="button">← ANTERIOR</button>
+        <span id="monitor-position" class="monitor-position">REG. 000 / 000</span>
+        <button id="monitor-next" type="button">SEGUINTE →</button>
+      </div>
+      <span>TECLAS ← / → · ESC PARA FECHAR</span>
+    </footer>
+  </section>
 </div>
 
-<footer><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários. Horários com a etiqueta “a confirmar” ainda não têm confirmação oficial cruzada.</div></footer>
+<footer><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
 
 <script src="navbar.js"></script>
-<script>
-(function() {
-  var STORAGE_KEY = "pista-aberta-news-v1";
-  var MAX_NEWS = 200;
-  var PAGE_SIZE = 12;
-  var archive = [];
-  var edition = 0;
-  var selectedArticle = 0;
-  var returnFocus = null;
-  var feature = document.getElementById("news-feature");
-  var list = document.getElementById("news-list");
-  var select = document.getElementById("edition-select");
-  var status = document.getElementById("news-status");
-  var dialog = document.getElementById("reader-dialog");
-  var readerPage = document.getElementById("reader-page");
-
-  function el(tag, className, text) {
-    var element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text != null) element.textContent = text;
-    return element;
-  }
-
-  function textValue() {
-    for (var i = 0; i < arguments.length; i++) {
-      if (typeof arguments[i] === "string" && arguments[i].trim()) return arguments[i].trim();
-      if (typeof arguments[i] === "number" && isFinite(arguments[i])) return arguments[i];
-    }
-    return "";
-  }
-
-  function plainText(value) {
-    if (typeof value !== "string" || !value.trim()) return "";
-    var parsed = new DOMParser().parseFromString(value, "text/html");
-    return (parsed.body.textContent || "").replace(/\s+/g, " ").trim();
-  }
-
-  function dateValue(value, source) {
-    var raw = textValue(value);
-    if (raw) {
-      var partialDate = typeof raw === "string" && raw.match(/^(\d{1,2})\/(\d{1,2})$/);
-      if (partialDate) return partialDate[1].padStart(2, "0") + "/" + partialDate[2].padStart(2, "0");
-      var date = typeof raw === "number" ? new Date(raw) : new Date(raw);
-      if (!isNaN(date.getTime())) return date.toISOString();
-    }
-    var match = String(source || "").match(/(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/);
-    return match ? match[1] : "";
-  }
-
-  function formatDate(value) {
-    if (!value) return "Data indisponível";
-    var partial = String(value).match(/^(\d{1,2})\/(\d{1,2})$/);
-    if (partial) return partial[1].padStart(2, "0") + "/" + partial[2].padStart(2, "0");
-    var date = new Date(value);
-    if (isNaN(date.getTime())) return String(value);
-    return new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Lisbon" }).format(date);
-  }
-
-  function normalize(item) {
-    if (!item || typeof item !== "object") return null;
-    var link = textValue(item.link, item.u, item.url);
-    var title = textValue(item.title, item.t);
-    if (!/^https?:\/\//i.test(link) || !title) return null;
-
-    var source = textValue(item.source, item.nome, item.s) || "Fonte RSS";
-    var embeddedDate = source.match(/^(.*?)\s*[·|]\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)$/);
-    if (embeddedDate) source = embeddedDate[1].trim();
-
-    return {
-      link: link,
-      title: title,
-      source: source,
-      date: dateValue(textValue(item.date, item.publishedAt, item.pubDate, item.d), embeddedDate ? embeddedDate[2] : textValue(item.s, item.source)),
-      summary: plainText(textValue(item.summary, item.description, item.contentSnippet, item.content, item.descriptionText))
-    };
-  }
-
-  function readArchive() {
-    try {
-      var saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return [];
-      var parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed)) throw new Error("O arquivo guardado não tem o formato esperado.");
-      return parsed.map(normalize).filter(Boolean).slice(0, MAX_NEWS);
-    } catch (error) {
-      status.textContent = "Não foi possível ler o arquivo guardado neste navegador; as notícias atuais continuarão disponíveis. " + error.message;
-      return [];
-    }
-  }
-
-  function mergeNews(feed, saved) {
-    var oldByLink = Object.create(null);
-    saved.forEach(function(item) {
-      oldByLink[item.link] = item;
-    });
-
-    var merged = [];
-    feed.forEach(function(raw) {
-      var incoming = normalize(raw);
-      if (!incoming) return;
-      var old = oldByLink[incoming.link];
-      if (old) {
-        incoming.summary = incoming.summary || old.summary;
-        incoming.date = incoming.date || old.date;
-        incoming.source = incoming.source || old.source;
-        delete oldByLink[incoming.link];
-      }
-      merged.push(incoming);
-    });
-
-    saved.forEach(function(item) {
-      if (oldByLink[item.link]) merged.push(item);
-    });
-    return merged.slice(0, MAX_NEWS);
-  }
-
-  function pageNumber(index) {
-    return String(index + 1).padStart(2, "0");
-  }
-
-  function metadata(item) {
-    return item.source + " · " + formatDate(item.date);
-  }
-
-  function makeCard(item, index, className) {
-    var card = el("button", className, "");
-    card.type = "button";
-    card.setAttribute("aria-label", "Abrir PÁG. " + pageNumber(index) + ": " + item.title);
-    card.appendChild(el("span", "news-page-number", "PÁG. " + pageNumber(index)));
-    card.appendChild(el("span", "news-title", item.title));
-    card.appendChild(el("span", "news-meta", metadata(item)));
-    card.addEventListener("click", function() {
-      openReader(index, card);
-    });
-    return card;
-  }
-
-  function renderCover() {
-    var totalEditions = Math.ceil(archive.length / PAGE_SIZE);
-    edition = Math.max(0, Math.min(edition, totalEditions - 1));
-    var start = edition * PAGE_SIZE;
-    var end = Math.min(start + PAGE_SIZE, archive.length);
-    var pageItems = archive.slice(start, end);
-
-    select.textContent = "";
-    for (var i = 0; i < Math.max(1, totalEditions); i++) {
-      var first = i * PAGE_SIZE + 1;
-      var last = Math.min(first + PAGE_SIZE - 1, archive.length);
-      var option = el("option", "", archive.length
-        ? "Edição " + pageNumber(i) + " · PÁG. " + pageNumber(first - 1) + "–" + pageNumber(last - 1)
-        : "Sem edições");
-      option.value = String(i);
-      option.disabled = !archive.length;
-      select.appendChild(option);
-    }
-    select.value = String(edition);
-    document.getElementById("edition-prev").disabled = !archive.length || edition >= totalEditions - 1;
-    document.getElementById("edition-next").disabled = !archive.length || edition <= 0;
-    document.getElementById("edition-label").textContent = archive.length
-      ? "Páginas " + pageNumber(start) + "–" + pageNumber(end - 1) + " de " + archive.length
-      : "Arquivo vazio";
-
-    feature.textContent = "";
-    list.textContent = "";
-    var empty = document.getElementById("news-empty");
-    empty.hidden = pageItems.length > 0;
-    if (!pageItems.length) return;
-
-    feature.appendChild(el("p", "feature-label", "Manchete · PÁG. " + pageNumber(start)));
-    feature.appendChild(el("h2", "feature-title", pageItems[0].title));
-    feature.appendChild(el("p", "feature-meta", metadata(pageItems[0])));
-    var featureButton = el("button", "feature-open", "Abrir esta notícia →");
-    featureButton.type = "button";
-    featureButton.addEventListener("click", function() {
-      openReader(start, featureButton);
-    });
-    feature.appendChild(featureButton);
-
-    pageItems.slice(1).forEach(function(item, index) {
-      var row = el("li", "news-card");
-      row.appendChild(makeCard(item, start + index + 1, "news-card-button"));
-      list.appendChild(row);
-    });
-  }
-
-  function renderReader() {
-    var item = archive[selectedArticle];
-    if (!item) return;
-    document.getElementById("reader-page-number").textContent = "PÁG. " + pageNumber(selectedArticle) + " / " + archive.length;
-    document.getElementById("reader-title").textContent = item.title;
-    document.getElementById("reader-byline").textContent = metadata(item);
-    document.getElementById("reader-summary").textContent = item.summary || "Este feed não disponibilizou um resumo para esta notícia.";
-    var sourceLink = document.getElementById("reader-source-link");
-    sourceLink.href = item.link;
-    document.getElementById("reader-older").disabled = selectedArticle >= archive.length - 1;
-    document.getElementById("reader-newer").disabled = selectedArticle <= 0;
-  }
-
-  function openReader(index, trigger) {
-    selectedArticle = index;
-    returnFocus = trigger;
-    renderReader();
-    dialog.hidden = false;
-    document.body.classList.add("reader-open");
-    document.getElementById("reader-close").focus();
-  }
-
-  function closeReader() {
-    dialog.hidden = true;
-    document.body.classList.remove("reader-open");
-    if (returnFocus && returnFocus.focus) returnFocus.focus();
-  }
-
-  function turnPage(direction) {
-    var target = selectedArticle + direction;
-    if (target < 0 || target >= archive.length) return;
-    readerPage.classList.remove("turn-older", "turn-newer");
-    void readerPage.offsetWidth;
-    readerPage.classList.add(direction > 0 ? "turn-older" : "turn-newer");
-    selectedArticle = target;
-    renderReader();
-    readerPage.addEventListener("animationend", function() {
-      readerPage.classList.remove("turn-older", "turn-newer");
-    }, { once: true });
-  }
-
-  document.getElementById("edition-prev").addEventListener("click", function() {
-    edition++;
-    renderCover();
-  });
-  document.getElementById("edition-next").addEventListener("click", function() {
-    edition--;
-    renderCover();
-  });
-  select.addEventListener("change", function() {
-    edition = Number(select.value) || 0;
-    renderCover();
-  });
-  document.getElementById("reader-older").addEventListener("click", function() {
-    turnPage(1);
-  });
-  document.getElementById("reader-newer").addEventListener("click", function() {
-    turnPage(-1);
-  });
-  document.getElementById("reader-close").addEventListener("click", closeReader);
-  dialog.addEventListener("click", function(event) {
-    if (event.target === dialog) closeReader();
-  });
-  document.addEventListener("keydown", function(event) {
-    if (dialog.hidden) return;
-    if (event.key === "Escape") {
-      closeReader();
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      turnPage(1);
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      turnPage(-1);
-    }
-  });
-
-  var saved = readArchive();
-  archive = saved.slice();
-  renderCover();
-
-  fetch("data/news.json")
-    .then(function(response) {
-      if (!response.ok) throw new Error("Não foi possível carregar as notícias do feed.");
-      return response.json();
-    })
-    .then(function(feed) {
-      if (!Array.isArray(feed)) throw new Error("O feed de notícias tem um formato inválido.");
-      archive = mergeNews(feed, saved);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-        status.textContent = "Arquivo guardado neste navegador · " + archive.length + " notícias";
-      } catch (error) {
-        status.textContent = "As notícias foram carregadas, mas não foi possível guardar o arquivo neste navegador. " + error.message;
-      }
-      renderCover();
-    })
-    .catch(function(error) {
-      status.textContent = saved.length
-        ? "Não foi possível atualizar o feed; a mostrar o arquivo guardado (" + saved.length + " notícias)."
-        : error.message;
-      console.error(error);
-    });
-})();
-</script>
+<script src="noticias.js"></script>
 </body>
 </html>

@@ -42,20 +42,57 @@ async function calendario() {
 async function noticias() {
   const feeds = await ler("feeds.json");
   const itens = [];
-  const data = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "numeric", month: "short" });
   for (const f of feeds) {
     try {
       const xml = await (await pedir(f.url)).text();
-      for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)) {
+      const entries = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)];
+      for (const m of entries) {
+        const bloco = m[0];
         const campo = (tag) => {
-          const x = m[0].match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
+          const x = bloco.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
           return x ? x[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "";
         };
-        const u = campo("link"), t = decod(campo("title")), d = Date.parse(campo("pubDate")) || 0;
-        const resumo = decod(campo("description") || campo("content:encoded") || campo("summary"));
+        const atributo = (tag, nome) => {
+          const x = tag && tag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])(.*?)\\1`, "i"));
+          return x ? decod(x[2]) : "";
+        };
+        const linkTag = (bloco.match(/<link\b[^>]*>/i) || [])[0];
+        const u = decod(campo("link") || atributo(linkTag, "href"));
+        const t = decod(campo("title"));
+        const d = Date.parse(campo("pubDate") || campo("published")) || 0;
+        const resumo = decod(campo("description") || campo("content:encoded") || campo("summary") || campo("media:description"));
+        const videoId = campo("yt:videoId") || (u.match(/[?&]v=([A-Za-z0-9_-]{11})/) || [])[1] || "";
+        const mediaTags = [...bloco.matchAll(/<(media:thumbnail|media:content)\b[^>]*>/gi)];
+        const mediaImages = mediaTags.map((tag) => {
+          const url = atributo(tag[0], "url");
+          const type = atributo(tag[0], "type");
+          const medium = atributo(tag[0], "medium");
+          const width = Number(atributo(tag[0], "width")) || 0;
+          const image = tag[1].toLowerCase() === "media:thumbnail" || medium === "image" || /^image\//i.test(type) || /\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(url);
+          return image ? { url, width } : null;
+        }).filter((image) => image && image.url).sort((a, b) => b.width - a.width);
+        const mediaImage = mediaImages.length ? mediaImages[0].url : "";
+        const enclosureTag = (bloco.match(/<enclosure\b[^>]*>/i) || [])[0];
+        const enclosureUrl = atributo(enclosureTag, "url");
+        const enclosureType = atributo(enclosureTag, "type");
+        const descriptionImage = resumo.match(/<img\b[^>]*>/i);
+        const image = mediaImage
+          || (/^image\//i.test(enclosureType) || /\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(enclosureUrl) ? enclosureUrl : "")
+          || (descriptionImage && (atributo(descriptionImage[0], "src") || atributo(descriptionImage[0], "data-src")))
+          || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "");
         if (!/^https:\/\//.test(u) || !t) continue;
         if (f.filtro && !u.includes(f.filtro)) continue;
-        itens.push({ t, u, d, nome: f.nome, resumo });
+        const secureImage = /^https:\/\//i.test(image) ? image : "";
+        itens.push({
+          t,
+          u,
+          d,
+          nome: f.nome,
+          resumo,
+          image: secureImage,
+          tipo: videoId || f.tipo === "video" ? "video" : "noticia",
+          videoId,
+        });
       }
     } catch (e) { console.warn("Feed falhou:", f.nome, e.message); }
   }
@@ -67,6 +104,9 @@ async function noticias() {
     s: i.nome,
     d: i.d ? new Date(i.d).toISOString() : "",
     summary: i.resumo,
+    image: i.image,
+    tipo: i.tipo,
+    videoId: i.videoId,
   })));
   console.log("Notícias:", Math.min(itens.length, 12));
 }

@@ -3,5 +3,10 @@
     "nome": "Autosport.pt",
     "url": "https://www.autosport.pt/feed/",
     "filtro": "/formula1/"
+  },
+  {
+    "nome": "Formula 1 · YouTube",
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCB_qr75-ydFVKSF9Dmo6izg",
+    "tipo": "video"
   }
 ]
