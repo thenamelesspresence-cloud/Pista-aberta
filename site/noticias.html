@@ -1,82 +1,129 @@
 <!DOCTYPE html>
-<html lang="pt-PT" class="pitwall-document">
+<html lang="pt-PT" class="editorial-document">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pit Wall Feed · Pista Aberta</title>
+<meta name="theme-color" content="#0E1013">
+<title>Notícias de F1 · Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body class="pitwall-page">
+<body class="news-page">
 <header class="nav"></header>
 
-<main class="pitwall-main">
-  <section aria-labelledby="pitwall-title">
-    <div class="pitwall-heading">
+<main class="editorial-shell">
+  <header class="editorial-intro">
+    <div>
+      <p class="editorial-eyebrow">PISTA ABERTA <span>／</span> PADDOCK REPORT</p>
+      <h1>O mundo da F1,<br><span>em movimento.</span></h1>
+      <p class="editorial-deck">As histórias, as vozes e os momentos que definem cada fim de semana.</p>
+    </div>
+    <div class="editorial-live" aria-live="polite">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="sync-status">A sincronizar notícias</span>
+      <span class="live-divider" aria-hidden="true"></span>
+      <strong id="archive-count">0 / 200 notícias</strong>
+    </div>
+  </header>
+
+  <p id="feed-message" class="editorial-message" role="status" aria-live="polite"></p>
+
+  <section id="hero-news" class="hero-slot" aria-label="Notícia principal"></section>
+
+  <section class="editorial-section latest-section" aria-labelledby="latest-heading">
+    <div class="section-heading">
       <div>
-        <p class="pitwall-eyebrow">F1 / GARAGEM / TELEMETRIA</p>
-        <h1 id="pitwall-title">Pit Wall Feed</h1>
+        <p class="section-kicker">NO PADDOCK AGORA</p>
+        <h2 id="latest-heading">O mais recente da F1</h2>
       </div>
-      <p>Notícias e vídeos oficiais para a equipa de engenharia.</p>
+      <a class="section-link" href="#archive-section">Ver todas as notícias <span aria-hidden="true">→</span></a>
     </div>
-
-    <div class="pitwall-status" aria-live="polite">
-      <span class="status-pip" aria-hidden="true"></span>
-      <strong>PIT WALL FEED</strong>
-      <span class="status-separator">•</span>
-      <span id="sync-status">LIVE SYNC · A SINCRONIZAR</span>
-      <span class="status-separator">•</span>
-      <b id="archive-count">000 / 200 REGISTOS EM ARQUIVO</b>
+    <div class="latest-layout">
+      <div id="latest-lead" class="latest-lead"></div>
+      <div id="latest-secondary" class="latest-secondary"></div>
+      <aside class="important-panel" aria-labelledby="important-heading">
+        <div class="important-heading">
+          <p class="section-kicker">ESCOLHAS DA REDAÇÃO</p>
+          <h3 id="important-heading">Mais importantes</h3>
+        </div>
+        <ol id="important-list" class="important-list"></ol>
+      </aside>
     </div>
+  </section>
 
-    <nav class="pitwall-filters" aria-label="Filtrar registos">
-      <button class="pitwall-filter" type="button" data-filter="todos" aria-pressed="true">TODOS <span class="filter-count" id="count-all">0</span></button>
-      <button class="pitwall-filter" type="button" data-filter="noticia" aria-pressed="false">NOTÍCIAS <span class="filter-count" id="count-news">0</span></button>
-      <button class="pitwall-filter" type="button" data-filter="video" aria-pressed="false">VÍDEOS F1 <span class="filter-count" id="count-video">0</span></button>
+  <section class="editorial-section drivers-section" aria-labelledby="drivers-heading">
+    <div class="section-heading">
+      <div>
+        <p class="section-kicker">NOMES EM DESTAQUE</p>
+        <h2 id="drivers-heading">Pilotos no noticiário</h2>
+      </div>
+      <button id="clear-driver-filter" class="clear-filter" type="button" hidden>Limpar filtro <span aria-hidden="true">×</span></button>
+    </div>
+    <div id="driver-carousel" class="driver-carousel" aria-label="Filtrar notícias por piloto"></div>
+    <p id="drivers-empty" class="editorial-empty" hidden>Os dados dos pilotos da OpenF1 ainda não estão disponíveis.</p>
+  </section>
+
+  <section class="editorial-section videos-section" aria-labelledby="videos-heading">
+    <div class="section-heading">
+      <div>
+        <p class="section-kicker">IMAGENS DO PADDOCK</p>
+        <h2 id="videos-heading">Últimos vídeos</h2>
+      </div>
+      <span class="section-note">CANAL OFICIAL FORMULA 1</span>
+    </div>
+    <div class="videos-layout">
+      <div id="video-feature" class="video-feature"></div>
+      <div id="video-list" class="video-list"></div>
+    </div>
+    <div id="video-thumbnails" class="video-thumbnails" aria-label="Mais vídeos"></div>
+    <p id="videos-empty" class="editorial-empty" hidden>Não há vídeos recentes no feed oficial.</p>
+  </section>
+
+  <section id="archive-section" class="editorial-section archive-section" aria-labelledby="archive-heading">
+    <div class="section-heading archive-heading">
+      <div>
+        <p class="section-kicker">ARQUIVO DE NOTÍCIAS</p>
+        <h2 id="archive-heading">Mais notícias</h2>
+      </div>
+      <p id="archive-filter-label" class="archive-filter-label">As últimas histórias do paddock</p>
+    </div>
+    <div id="archive-grid" class="archive-grid"></div>
+    <p id="archive-empty" class="editorial-empty" hidden>Não há notícias para este filtro.</p>
+    <nav id="archive-pagination" class="archive-pagination" aria-label="Paginação do arquivo">
+      <button id="page-previous" class="page-button" type="button">← Anterior</button>
+      <span id="page-indicator" class="page-indicator">1 / 1</span>
+      <button id="page-next" class="page-button" type="button">Seguinte →</button>
     </nav>
-
-    <p id="feed-message" class="feed-message" role="status" aria-live="polite"></p>
-    <div id="telemetry-grid" class="telemetry-grid"></div>
-    <p id="feed-empty" class="feed-empty" hidden>SEM REGISTOS PARA ESTE FILTRO.</p>
   </section>
 </main>
 
-<div id="monitor-overlay" class="monitor-overlay" hidden>
-  <section class="monitor-panel" role="dialog" aria-modal="true" aria-labelledby="monitor-title">
-    <header class="monitor-top">
-      <div class="monitor-titlebar">
-        <span class="monitor-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>PIT WALL / MONITOR DE DADOS</span>
-      </div>
-      <span id="monitor-code" class="monitor-id">REG. #000</span>
-      <button id="monitor-close" class="monitor-close" type="button" aria-label="Fechar monitor">×</button>
+<div id="reader-modal" class="reader-modal" hidden>
+  <div class="reader-backdrop"></div>
+  <article class="reader-dialog" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <header class="reader-header">
+      <p id="reader-label" class="reader-label">F1 / NOTÍCIA</p>
+      <button id="reader-close" class="reader-close" type="button" aria-label="Fechar leitura">×</button>
     </header>
-    <div class="monitor-view">
-      <div id="monitor-visual" class="monitor-visual"></div>
-      <div class="monitor-data">
-        <p id="monitor-kind" class="pitwall-kicker"></p>
-        <h2 id="monitor-title"></h2>
-        <p id="monitor-meta" class="monitor-meta"></p>
-        <p class="monitor-summary-label">Resumo de transmissão</p>
-        <p id="monitor-summary" class="monitor-summary"></p>
-        <a id="monitor-source" class="monitor-source" target="_blank" rel="noopener noreferrer">ABRIR FONTE EXTERNA ↗</a>
-      </div>
+    <div id="reader-media" class="reader-media"></div>
+    <div class="reader-content">
+      <h2 id="reader-title"></h2>
+      <p id="reader-meta" class="reader-meta"></p>
+      <p id="reader-summary" class="reader-summary"></p>
+      <a id="reader-source" class="reader-source" target="_blank" rel="noopener noreferrer">Ler a notícia na fonte ↗</a>
     </div>
-    <footer class="monitor-bottom">
-      <span>NAVEGAÇÃO DE REGISTOS</span>
-      <div class="monitor-nav">
-        <button id="monitor-previous" type="button">← ANTERIOR</button>
-        <span id="monitor-position" class="monitor-position">REG. 000 / 000</span>
-        <button id="monitor-next" type="button">SEGUINTE →</button>
-      </div>
-      <span>TECLAS ← / → · ESC PARA FECHAR</span>
+    <footer class="reader-footer">
+      <button id="reader-previous" class="reader-nav-button" type="button">← Anterior</button>
+      <span id="reader-position" class="reader-position">1 / 1</span>
+      <button id="reader-next" class="reader-nav-button" type="button">Seguinte →</button>
     </footer>
-  </section>
+  </article>
 </div>
 
-<footer><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
+<footer class="editorial-footer">
+  <div class="editorial-footer-inner">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div>
+</footer>
 
 <script src="navbar.js"></script>
 <script src="noticias.js"></script>

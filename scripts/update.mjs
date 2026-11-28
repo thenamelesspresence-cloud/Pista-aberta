@@ -98,6 +98,44 @@ async function detalhesArtigo(url, feedUrl) {
   }
 }
 
+async function atualizarPilotos() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch("https://api.openf1.org/v1/drivers?session_key=latest", {
+      headers: { "user-agent": "pista-aberta/1.0", "accept": "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("OpenF1 -> " + response.status);
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error("Formato de pilotos OpenF1 inválido.");
+
+    const uniqueDrivers = new Map();
+    rows.forEach((driver) => {
+      const number = Number(driver.driver_number);
+      const name = String(driver.full_name || "").trim();
+      if (!Number.isInteger(number) || !name) return;
+      const teamColour = String(driver.team_colour || "E10600").replace(/^#/, "");
+      uniqueDrivers.set(number, {
+        number,
+        name,
+        firstName: String(driver.first_name || "").trim(),
+        lastName: String(driver.last_name || "").trim(),
+        acronym: String(driver.name_acronym || "").trim(),
+        team: String(driver.team_name || "").trim(),
+        teamColour: /^[0-9a-f]{6}$/i.test(teamColour) ? "#" + teamColour : "#E10600",
+        headshot: /^https:\/\//i.test(String(driver.headshot_url || "")) ? driver.headshot_url : "",
+      });
+    });
+    const drivers = Array.from(uniqueDrivers.values());
+    if (!drivers.length) throw new Error("A OpenF1 não devolveu pilotos.");
+    await gravar("drivers.json", drivers);
+    console.log("Pilotos OpenF1:", drivers.length);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function calendario() {
   const j = await (await pedir("https://api.jolpi.ca/ergast/f1/current.json")).json();
   const limite = Date.now() - 3 * 864e5;
@@ -181,7 +219,10 @@ async function noticias() {
   }
   if (!itens.length) return console.log("Notícias: nada novo, mantive o ficheiro anterior.");
   itens.sort((a, b) => b.d - a.d);
-  const recentes = itens.slice(0, 12);
+  const recentes = [
+    ...itens.filter((item) => item.tipo !== "video").slice(0, 12),
+    ...itens.filter((item) => item.tipo === "video").slice(0, 5),
+  ].sort((a, b) => b.d - a.d);
   await Promise.all(recentes.map(async (item) => {
     if (item.tipo === "video" && item.videoId) {
       item.image = `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
@@ -201,8 +242,10 @@ async function noticias() {
     tipo: i.tipo,
     videoId: i.videoId,
   })));
-  console.log("Notícias:", Math.min(itens.length, 12));
+  console.log("Notícias:", Math.min(itens.filter((item) => item.tipo !== "video").length, 12),
+    "· vídeos:", Math.min(itens.filter((item) => item.tipo === "video").length, 5));
 }
 
 await calendario().catch((e) => console.warn("Calendário falhou:", e.message));
 await noticias();
+await atualizarPilotos().catch((e) => console.warn("Pilotos OpenF1 falharam:", e.message));
