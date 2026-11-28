@@ -79,27 +79,43 @@ body.pag-equipa .nav { background: color-mix(in srgb, var(--team) 14%, rgba(11,1
 
 .hero-equipa { border-bottom: 1px solid var(--line); background: linear-gradient(110deg, color-mix(in srgb, var(--team) 42%, #0B0D10) 0%, color-mix(in srgb, var(--team) 11%, #0B0D10) 75%); }
 .hero-equipa .wrap { display: flex; align-items: center; gap: 28px; padding-top: 44px; padding-bottom: 44px; }
+.hero-equipa .wrap { display: flex; align-items: center; gap: 28px; padding-top: 44px; padding-bottom: 44px; }
 .hero-equipa .logo-box {
-  width: 120px;
-  height: 120px;
+  width: 136px;
+  height: 92px;
   flex: none;
-  background: rgba(0,0,0,.25);
+  background: #ffffff;
+  border: 2px solid var(--team);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 14px;
+  padding: 8px;
 }
 .hero-equipa .logo-box img,
 .hero-equipa .logo-box svg {
   width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
   object-fit: contain;
   display: block;
 }
 .hero-equipa h1 { font-size: clamp(30px, 6vw, 56px); border-left: 8px solid var(--team); padding-left: 18px; }
+.hero-equipa .car-box {
+  margin-left: auto;
+  max-width: 440px;
+  height: 135px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.hero-equipa .car-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(0,0,0,0.65));
+}
+@media (max-width: 759px) { .hero-equipa .car-box { display: none; } }
+
 .voltar { display: inline-block; margin: 24px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .voltar:hover { color: var(--ink); }
 section.bloco { padding: 40px 0 0; }
