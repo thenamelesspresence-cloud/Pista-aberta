@@ -156,13 +156,57 @@
     return result;
   }
 
-  function placeholder(text) {
-    return el("span", "thumb-fallback", text);
+  function fallbackGraphic(item) {
+    var title = item.title || "";
+    var theme = {
+      color: "#E10600",
+      team: "RACE CONTROL",
+      mark: "F1",
+      pilot: "TELEMETRIA",
+      variant: "telemetry"
+    };
+
+    if (/McLaren|Norris|Piastri/i.test(title)) {
+      theme = {
+        color: "#FF8000",
+        team: "McLAREN",
+        mark: "MCL",
+        pilot: /Norris/i.test(title) ? "LN" : /Piastri/i.test(title) ? "OP" : "F1",
+        variant: "mclaren"
+      };
+    } else if (/Red Bull|Verstappen|Perez|Tsunoda/i.test(title)) {
+      theme = {
+        color: "#3671C6",
+        team: "RED BULL RACING",
+        mark: "RB",
+        pilot: /Verstappen/i.test(title) ? "MV" : /Perez/i.test(title) ? "SP" : /Tsunoda/i.test(title) ? "YT" : "F1",
+        variant: "redbull"
+      };
+    } else if (/Mercedes|Russell|Antonelli|Wolff/i.test(title)) {
+      theme = {
+        color: "#00D2BE",
+        team: "MERCEDES-AMG",
+        mark: "AMG",
+        pilot: /Russell/i.test(title) ? "GR" : /Antonelli/i.test(title) ? "KA" : /Wolff/i.test(title) ? "TW" : "F1",
+        variant: "mercedes"
+      };
+    }
+
+    var art = el("span", "telemetry-fallback " + theme.variant);
+    art.style.setProperty("--fallback-color", theme.color);
+    art.setAttribute("role", "img");
+    art.setAttribute("aria-label", theme.team + " telemetry artwork for " + title);
+    art.appendChild(el("span", "fallback-topline", "PIT WALL // SIGNAL IMAGE N/A"));
+    art.appendChild(el("span", "fallback-mark", theme.mark));
+    art.appendChild(el("span", "fallback-pilot", theme.pilot));
+    art.appendChild(el("span", "fallback-brand", theme.team));
+    art.appendChild(el("span", "fallback-bottomline", "F1 TELEMETRY  ·  " + code(archive.indexOf(item))));
+    return art;
   }
 
   function addImage(container, item, alt) {
     if (!item.image) {
-      container.appendChild(placeholder("IMAGEM N/D"));
+      container.appendChild(fallbackGraphic(item));
       return;
     }
     var image = document.createElement("img");
@@ -171,7 +215,7 @@
     image.loading = "lazy";
     image.decoding = "async";
     image.addEventListener("error", function() {
-      if (image.parentNode) image.parentNode.replaceChild(placeholder("IMAGEM INDISPONÍVEL"), image);
+      if (image.parentNode) image.parentNode.replaceChild(fallbackGraphic(item), image);
     }, { once: true });
     container.appendChild(image);
   }
@@ -257,7 +301,7 @@
     } else if (item.image) {
       addImage(visual, item, item.title);
     } else {
-      visual.appendChild(el("span", "monitor-image-empty", "IMAGEM N/D"));
+      visual.appendChild(fallbackGraphic(item));
     }
   }
 

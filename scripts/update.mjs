@@ -12,6 +12,51 @@ const pedir = async (u) => {
 };
 const decod = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'")
   .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const atributo = (tag, nome) => {
+  const x = tag && tag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])(.*?)\\1`, "i"));
+  return x ? decod(x[2]) : "";
+};
+
+async function imagemOpenGraph(url, feedUrl) {
+  let artigo;
+  try {
+    artigo = new URL(url);
+    const feed = new URL(feedUrl);
+    const host = artigo.hostname.toLowerCase();
+    const ipAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
+    if (artigo.protocol !== "https:" || artigo.hostname !== feed.hostname || artigo.username || artigo.password
+      || ipAddress || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return "";
+  } catch {
+    return "";
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(artigo.href, {
+      headers: { "user-agent": "pista-aberta/1.0", "accept": "text/html" },
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (!response.ok) return "";
+    const html = await response.text();
+    for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+      const property = atributo(tag[0], "property").toLowerCase();
+      const name = atributo(tag[0], "name").toLowerCase();
+      if (property !== "og:image" && name !== "og:image" && property !== "twitter:image" && name !== "twitter:image") continue;
+      const content = atributo(tag[0], "content");
+      if (!content) continue;
+      const image = new URL(content, artigo.href);
+      if (image.protocol === "https:") return image.href;
+    }
+  } catch (error) {
+    const motivo = error.name === "AbortError" ? "timeout aos 4 s" : error.message;
+    console.warn("Imagem OG indisponível:", artigo.href, motivo);
+  } finally {
+    clearTimeout(timeout);
+  }
+  return "";
+}
 
 async function calendario() {
   const j = await (await pedir("https://api.jolpi.ca/ergast/f1/current.json")).json();
@@ -52,10 +97,6 @@ async function noticias() {
           const x = bloco.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
           return x ? x[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "";
         };
-        const atributo = (tag, nome) => {
-          const x = tag && tag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])(.*?)\\1`, "i"));
-          return x ? decod(x[2]) : "";
-        };
         const linkTag = (bloco.match(/<link\b[^>]*>/i) || [])[0];
         const u = decod(campo("link") || atributo(linkTag, "href"));
         const t = decod(campo("title"));
@@ -92,13 +133,22 @@ async function noticias() {
           image: secureImage,
           tipo: videoId || f.tipo === "video" ? "video" : "noticia",
           videoId,
+          feedUrl: f.url,
         });
       }
     } catch (e) { console.warn("Feed falhou:", f.nome, e.message); }
   }
   if (!itens.length) return console.log("Notícias: nada novo, mantive o ficheiro anterior.");
   itens.sort((a, b) => b.d - a.d);
-  await gravar("news.json", itens.slice(0, 12).map((i) => ({
+  const recentes = itens.slice(0, 12);
+  await Promise.all(recentes.map(async (item) => {
+    if (item.tipo === "video" && item.videoId) {
+      item.image = `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
+    } else if (!item.image) {
+      item.image = await imagemOpenGraph(item.u, item.feedUrl);
+    }
+  }));
+  await gravar("news.json", recentes.map((i) => ({
     t: i.t,
     u: i.u,
     s: i.nome,
