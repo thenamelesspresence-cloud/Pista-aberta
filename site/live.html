@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live - Pista Aberta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  :root {
+    --team: #E10600;
+    --bg: #0B0D10;
+    --panel: #14181D;
+    --panel2: #1B2128;
+    --ink: #F2F4F6;
+    --muted: #9AA4AE;
+    --line: #262E36;
+    color-scheme: dark;
+  }
+
+  .etiqueta-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--team);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 4px;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
+  }
+
+  .etiqueta-live.em-direto::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    animation: pulsar 1.2s infinite;
+  }
+
+  @keyframes pulsar {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.3; transform: scale(0.8); }
+  }
+
+  .cronometro {
+    display: inline-block;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--team);
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 26px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+    margin-top: 10px;
+  }
+
+  .container { max-width: 1200px; margin: 32px auto; padding: 0 24px; }
+
+  .grelha-principal {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 860px) {
+    .grelha-principal { grid-template-columns: 1fr; }
+  }
+
+  .cartao {
+    background-color: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+  }
+
+  .cartao h2 {
+    font-size: 16px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 16px;
+    color: var(--ink);
+  }
+
+  /* Contentor do mapa interativo */
+  .mapa-box {
+    position: relative;
+    width: 100%;
+    height: 430px;
+    background: #0E1116;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #mapa-pista {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+
+  #mapa-pista.arrastando {
+    cursor: grabbing;
+  }
+
+  #mapa-pista svg {
+    width: 90%;
+    height: 90%;
+    transform-origin: center center;
+    transition: transform 0.18s ease;
+  }
+
+  .controlos-mapa {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .controlos-mapa button {
+    background: var(--panel2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .controlos-mapa button:hover { border-color: var(--team); }
+
+  .legenda-mapa {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    background: rgba(20, 24, 29, 0.92);
+    border: 1px solid var(--line);
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .legenda-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .ponto-meta {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--team);
+    border: 2px solid #FFFFFF;
+  }
+
+  .cor-setor {
+    display: inline-block;
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+  }
+
+  .cor-setor.s1 { background: #E10600; }
+  .cor-setor.s2 { background: #2D9CDB; }
+  .cor-setor.s3 { background: #FACC15; }
+
+  .badge-curva-legenda {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #14181D;
+    border: 1.5px solid #F2F4F6;
+    color: #F2F4F6;
+    font-size: 9px;
+    font-weight: 800;
+  }
+
+  /* Grelha de Meteorologia e Dados da Pista */
+  .grelha-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .stat-item {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+  }
+
+  .stat-valor {
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+
+  .stat-item.largo { grid-column: 1 / -1; }
+
+  /* Painéis inferiores */
+  .grelha-inferior {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  @media (max-width: 760px) {
+    .grelha-inferior { grid-template-columns: 1fr; }
+  }
+
+  .lista-mensagens {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lista-mensagens li {
+    background: var(--panel2);
+    border-left: 3px solid var(--team);
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .lista-mensagens li small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="nav-container">
+    <a class="logo disp" href="index.html#proxima"><i></i>Pista Aberta</a>
+    <ul class="nav-links">
+      <li><a class="l" href="index.html#proxima">Próxima</a></li>
+      <li><a class="l" href="index.html#calendario">Calendário</a></li>
+      <li><a class="l" href="equipas.html">Equipas</a></li>
+      <li><a class="l" href="resultados.html">Resultados</a></li>
+      <li><a class="l ativo" href="live.html">Live</a></li>
+    </ul>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-conteudo">
+    <div id="badge-estado" class="etiqueta-live">A VERIFICAR SESSÃO...</div>
+    <h1 id="nome-gp">A carregar Grande Prémio...</h1>
+    <p id="nome-sessao">A obter horário da sessão atual</p>
+    <div class="cronometro" id="cronometro">--:--:--</div>
+  </div>
+</section>
+
+<main class="container">
+  <div class="grelha-principal">
+    <!-- Coluna Esquerda: Mapa da Pista -->
+    <div class="cartao">
+      <h2>Traçado do Circuito</h2>
+      <div class="mapa-box">
+        <div class="controlos-mapa">
+          <button id="zoom-in" title="Aumentar zoom">+</button>
+          <button id="zoom-out" title="Diminuir zoom">-</button>
+          <button id="zoom-reset" title="Repor zoom">↺</button>
+        </div>
+        <div id="mapa-pista">
+          <span style="color: var(--muted);">A carregar mapa do circuito...</span>
+        </div>
+        <div class="legenda-mapa">
+          <span class="legenda-item"><span class="ponto-meta"></span>Meta / Início</span>
+          <span class="legenda-item"><span class="cor-setor s1"></span>Setor 1</span>
+          <span class="legenda-item"><span class="cor-setor s2"></span>Setor 2</span>
+          <span class="legenda-item"><span class="cor-setor s3"></span>Setor 3</span>
+          <span class="legenda-item"><span class="badge-curva-legenda">1</span><span id="info-curvas">-- curvas</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coluna Direita: Meteorologia e Pista -->
+    <div class="cartao">
+      <h2>Condições em Pista</h2>
+      <div class="grelha-stats">
+        <div class="stat-item">
+          <div class="stat-label">Temperatura do Ar</div>
+          <div class="stat-valor" id="temp-ar">-- °C</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Temperatura Asfalto</div>
+          <div class="stat-valor" id="temp-pista">-- °C</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Precipitação / Chuva</div>
+          <div class="stat-valor" id="chuva">-- mm</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Humidade</div>
+          <div class="stat-valor" id="humidade">-- %</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Vento</div>
+          <div class="stat-valor" id="vento">-- km/h</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Localidade</div>
+          <div class="stat-valor" id="localidade" style="font-size: 16px;">--</div>
+        </div>
+        <div class="stat-item largo">
+          <div class="stat-label">Circuito Oficial</div>
+          <div class="stat-valor" id="nome-circuito" style="font-size: 17px;">--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painéis Inferiores -->
+  <div class="grelha-inferior">
+    <div class="cartao">
+      <h2>Direção de Corrida / Bandeiras</h2>
+      <ul class="lista-mensagens" id="lista-direcao">
+        <li>A aguardar mensagens da direção de corrida...</li>
+      </ul>
+    </div>
+
+    <div class="cartao">
+      <h2>Dados da Última Sessão (OpenF1)</h2>
+      <ul class="lista-mensagens" id="lista-resumo">
+        <li>A carregar dados da sessão...</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script src="equipas-data.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

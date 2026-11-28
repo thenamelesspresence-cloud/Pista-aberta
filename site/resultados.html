@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Resultados da Temporada · Pista Aberta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<style>
+:root{
+  --team:#E10600; --bg:#0B0D10; --panel:#14181D; --panel2:#1B2128; --ink:#F2F4F6; --muted:#9AA4AE; --line:#262E36;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:90px;scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.5}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+.disp{font-style:italic;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.98;margin:0}
+
+/* navegação */
+.nav{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{font-size:21px;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.logo i{display:inline-block;width:26px;height:14px;background:var(--team);transform:skewX(-24deg)}
+.nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0}
+.nav a.l{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.nav a.l:hover,.nav a.l:focus-visible,.nav a.l.ativo{color:var(--ink)}
+@media(max-width:700px){.nav ul{gap:14px}.nav a.l{font-size:12px}}
+
+/* cabeçalho e controlos */
+.resultados-sec{padding:48px 0 64px}
+.resultados-sec h1{font-size:clamp(28px,4vw,42px);margin-bottom:8px}
+.subtitulo{color:var(--muted);margin:0 0 28px;font-size:15px}
+
+.controlos{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
+.grupo-btns{display:flex;flex-wrap:wrap;gap:8px}
+
+.btn-tab,.btn-sort{
+  background:var(--panel);
+  color:var(--muted);
+  border:1px solid var(--line);
+  padding:10px 16px;
+  border-radius:6px;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  cursor:pointer;
+  transition:all .15s ease;
+}
+.btn-tab:hover,.btn-sort:hover{color:var(--ink);border-color:var(--muted)}
+.btn-tab.ativo{background:var(--team);color:#fff;border-color:var(--team)}
+.btn-sort.ativo{background:var(--panel2);color:var(--ink);border-color:var(--team)}
+
+/* tabela */
+.tabela-box{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.tabela{width:100%;border-collapse:collapse;text-align:left}
+.tabela thead{background:var(--panel2);border-bottom:1px solid var(--line)}
+.tabela th{padding:14px 18px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.tabela tbody tr{border-bottom:1px solid var(--line)}
+.tabela tbody tr:last-child{border-bottom:none}
+.tabela tbody tr:hover{background:rgba(255,255,255,.03)}
+.tabela td{padding:14px 18px;white-space:nowrap}
+
+.pos{font-weight:800;font-style:italic;width:60px}
+.barra-cor{display:inline-block;width:4px;height:18px;border-radius:2px;margin-right:10px;vertical-align:middle}
+.equipa-sub{color:var(--muted);font-size:13px;margin-left:8px}
+.destaque-col{color:var(--ink);font-weight:800}
+.estado-msg{text-align:center;padding:32px;color:var(--muted)}
+
+.rodape{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="logo disp" href="index.html#proxima"><i></i>Pista Aberta</a>
+  <ul>
+    <li><a class="l" href="index.html#proxima">Próxima</a></li>
+    <li><a class="l" href="index.html#calendario">Calendário</a></li>
+    <li><a class="l" href="equipas.html">Equipas</a></li>
+    <li><a class="l ativo" href="resultados.html">Resultados</a></li>
+  </ul>
+</div></header>
+
+<main class="wrap resultados-sec">
+  <h1 class="disp">Resultados da Temporada</h1>
+  <p class="subtitulo">Classificação, vitórias, pódios e abandonos (DNFs) atualizados.</p>
+
+  <div class="controlos">
+    <!-- Alternar entre Pilotos e Equipas -->
+    <div class="grupo-btns">
+      <button class="btn-tab ativo" data-tipo="pilotos">Pilotos</button>
+      <button class="btn-tab" data-tipo="equipas">Construtores (Equipas)</button>
+    </div>
+
+    <!-- Ordenar por critério -->
+    <div class="grupo-btns">
+      <button class="btn-sort ativo" data-sort="pontos">Pontos</button>
+      <button class="btn-sort" data-sort="vitorias">Vitórias</button>
+      <button class="btn-sort" data-sort="podios">Mais Pódios</button>
+      <button class="btn-sort" data-sort="dnfs">Mais DNFs</button>
+    </div>
+  </div>
+
+  <div class="tabela-box">
+    <table class="tabela" id="resultsTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th id="colNome">Piloto</th>
+          <th>Pontos</th>
+          <th>Vitórias</th>
+          <th>Pódios</th>
+          <th>DNFs</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaCorpo">
+        <tr><td colspan="6" class="estado-msg">A carregar dados da temporada...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer class="rodape"><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
+
+<script src="equipas-data.js"></script>
+<script src="resultados.js?v=1"></script>
+</body>
+</html>
