@@ -1,0 +1,1204 @@
+/* ==========================================================================
+   CALENDÁRIO — Passaporte VIP de Paddock & Bilheteira F1
+   Mantém os tokens escuros do Pista Aberta (--bg, --panel, --team, etc.)
+   ========================================================================== */
+
+.cal-root {
+  --cal-gold: #D4AF37;
+  --cal-red: var(--team, #E10600);
+  --cal-ink-stamp: #E10600;
+  --cal-paper: #12161C;
+  --cal-paper-alt: #181D25;
+  position: relative;
+}
+
+/* Barra de resumo + filtros */
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  background: var(--panel, #14181D);
+  border: 1px solid var(--line, #262E36);
+  border-left: 4px solid var(--cal-red);
+}
+
+.cal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+}
+
+.cal-meta strong {
+  color: var(--ink, #F2F4F6);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cal-tz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--panel2, #1B2128);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink, #F2F4F6);
+}
+
+.cal-aviso-fallback {
+  color: #F0C36D;
+  font-weight: 700;
+}
+
+.cal-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cal-filtro-btn {
+  appearance: none;
+  background: var(--panel2, #1B2128);
+  color: var(--muted, #9AA4AE);
+  border: 1px solid var(--line, #262E36);
+  padding: 7px 13px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.cal-filtro-btn:hover,
+.cal-filtro-btn:focus-visible {
+  color: var(--ink, #F2F4F6);
+  border-color: var(--muted, #9AA4AE);
+  outline: none;
+}
+
+.cal-filtro-btn.ativo {
+  background: var(--cal-red);
+  border-color: var(--cal-red);
+  color: #FFFFFF;
+}
+
+/* Estados de carregamento e erro */
+.cal-estado {
+  padding: 32px 22px;
+  background: var(--panel, #14181D);
+  border: 1px dashed var(--line, #262E36);
+  text-align: center;
+  color: var(--muted, #9AA4AE);
+  font-size: 15px;
+}
+
+.cal-estado strong {
+  display: block;
+  color: var(--ink, #F2F4F6);
+  margin-bottom: 6px;
+  font-size: 17px;
+}
+
+.cal-retry-btn {
+  margin-top: 14px;
+  padding: 9px 18px;
+  background: var(--cal-red);
+  color: #FFFFFF;
+  border: 0;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   BILHETE RASGÁVEL VIP (PRÓXIMA CORRIDA)
+   ========================================================================== */
+
+.vip-wrap {
+  margin-bottom: 38px;
+}
+
+.vip-sec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cal-red);
+}
+
+.vip-sec-label::before {
+  content: "";
+  width: 24px;
+  height: 3px;
+  background: var(--cal-red);
+  transform: skewX(-24deg);
+}
+
+.bilhete-vip {
+  position: relative;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 88% 15%, rgba(225, 6, 0, 0.14), transparent 46%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.018) 0 2px,
+      transparent 2px 9px
+    ),
+    linear-gradient(145deg, #161B22 0%, #0F1318 100%);
+  border: 1px solid #2C3540;
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55);
+  overflow: visible;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.bilhete-vip.rasgado {
+  border-color: color-mix(in srgb, var(--cal-red) 55%, #2C3540);
+  box-shadow: 0 26px 56px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(225, 6, 0, 0.2);
+}
+
+.bilhete-topo {
+  display: grid;
+  grid-template-columns: 1fr 44px 248px;
+  align-items: stretch;
+  position: relative;
+}
+
+/* Faixa VIP lateral esquerda */
+.bilhete-corpo {
+  position: relative;
+  padding: 26px 26px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+}
+
+.bilhete-corpo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  border-radius: 14px 0 0 14px;
+  background: linear-gradient(180deg, var(--cal-red) 0%, #8A0400 65%, var(--cal-gold) 100%);
+}
+
+.bilhete-vip.rasgado .bilhete-corpo::before {
+  border-radius: 14px 0 0 0;
+}
+
+.bilhete-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.vip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--cal-red);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.vip-round {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cal-gold);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  padding: 3px 9px;
+  border-radius: 4px;
+}
+
+.vip-countdown {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink, #F2F4F6);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line, #262E36);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bilhete-titulo {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 42px);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 122%;
+  text-transform: uppercase;
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+  color: var(--ink, #F2F4F6);
+}
+
+.bilhete-circuito-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--muted, #9AA4AE);
+}
+
+.bilhete-circuito-linha strong {
+  color: var(--ink, #F2F4F6);
+  font-weight: 700;
+}
+
+.bilhete-rodape-corpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bilhete-dica {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+}
+
+.bilhete-dica-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cal-red);
+  box-shadow: 0 0 10px var(--cal-red);
+  animation: cal-pulsar 1.8s infinite;
+}
+
+.bilhete-vip.rasgado .bilhete-dica-ponto {
+  background: #22C55E;
+  box-shadow: 0 0 10px #22C55E;
+  animation: none;
+}
+
+@keyframes cal-pulsar {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.bilhete-acao-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(225, 6, 0, 0.65);
+  color: var(--ink, #F2F4F6);
+  padding: 8px 15px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.bilhete-acao-btn:hover,
+.bilhete-acao-btn:focus-visible {
+  background: var(--cal-red);
+  border-color: var(--cal-red);
+  color: #FFFFFF;
+  outline: none;
+}
+
+/* ==========================================================================
+   LINHA PICOTADA + TESOURA (Vertical no Desktop, Horizontal no Telemóvel)
+   ========================================================================== */
+
+.bilhete-picotado {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.bilhete-picotado:active {
+  cursor: grabbing;
+}
+
+/* Linha tracejada vertical */
+.bilhete-picotado::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  border-left: 2px dashed rgba(242, 244, 246, 0.28);
+  transition: border-color 0.35s ease, opacity 0.35s ease;
+}
+
+/* Recortes semicirculares (em cima e em baixo no desktop) */
+.picotado-entalhe-a,
+.picotado-entalhe-b {
+  position: absolute;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg, #0B0D10);
+  border: 1px solid #2C3540;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.picotado-entalhe-a { top: -13px; }
+.picotado-entalhe-b { bottom: -13px; }
+
+.btn-tesoura {
+  position: relative;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #1B2128;
+  border: 1.5px solid var(--cal-red);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, opacity 0.3s ease;
+}
+
+.btn-tesoura svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.35s ease;
+}
+
+.bilhete-picotado:hover .btn-tesoura,
+.btn-tesoura:focus-visible {
+  background: var(--cal-red);
+  transform: scale(1.1);
+  outline: none;
+}
+
+/* Canhoto (Stub) */
+.bilhete-canhoto {
+  position: relative;
+  padding: 22px 22px;
+  background:
+    linear-gradient(180deg, rgba(225, 6, 0, 0.14), rgba(20, 24, 29, 0.92)),
+    #14181D;
+  border-radius: 0 14px 14px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transform-origin: left top;
+  transition:
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s ease,
+    box-shadow 0.5s ease,
+    border-radius 0.4s ease;
+  will-change: transform, opacity;
+}
+
+.canhoto-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted, #9AA4AE);
+}
+
+.canhoto-admit {
+  color: var(--cal-gold);
+}
+
+.canhoto-centro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.canhoto-data {
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: 118%;
+  text-transform: uppercase;
+  line-height: 1.05;
+  color: var(--ink, #F2F4F6);
+}
+
+.canhoto-local {
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+}
+
+.canhoto-barcode {
+  height: 26px;
+  width: 100%;
+  opacity: 0.72;
+  background: repeating-linear-gradient(
+    90deg,
+    #F2F4F6 0 2px,
+    transparent 2px 5px,
+    #F2F4F6 5px 6px,
+    transparent 6px 8px,
+    #F2F4F6 8px 11px,
+    transparent 11px 15px
+  );
+  border-radius: 2px;
+}
+
+.canhoto-selo-rasgado {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border: 1.5px solid #22C55E;
+  color: #4ADE80;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: rotate(-6deg) scale(0.85);
+  transition: opacity 0.35s ease 0.18s, transform 0.35s ease 0.18s;
+}
+
+/* Estado durante arrasto no picotado */
+.bilhete-vip.arrastando .bilhete-canhoto {
+  transition: none;
+}
+
+/* Estado RASGADO (Desktop): o canhoto destaca para a direita e inclina */
+.bilhete-vip.rasgado .bilhete-picotado::before {
+  border-left-color: rgba(225, 6, 0, 0.7);
+  opacity: 0.45;
+}
+
+.bilhete-vip.rasgado .btn-tesoura {
+  background: var(--cal-red);
+  transform: translateY(-48%) rotate(90deg) scale(0.92);
+}
+
+.bilhete-vip.rasgado .bilhete-canhoto {
+  transform: translate3d(18px, 6px, 0) rotate(3.8deg);
+  border-radius: 10px;
+  box-shadow: -10px 18px 34px rgba(0, 0, 0, 0.65);
+  border: 1px dashed rgba(225, 6, 0, 0.45);
+}
+
+.bilhete-vip.rasgado .canhoto-selo-rasgado {
+  opacity: 1;
+  transform: rotate(-6deg) scale(1);
+}
+
+/* ==========================================================================
+   PAINEL EXPANSÍVEL DO BILHETE VIP (Sessões + Circuito + Meteorologia)
+   ========================================================================== */
+
+.bilhete-detalhes {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease;
+}
+
+.bilhete-vip.rasgado .bilhete-detalhes {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.bilhete-detalhes-inner {
+  overflow: hidden;
+  border-top: 0 solid var(--line, #262E36);
+  transition: border-top-width 0.25s ease;
+}
+
+.bilhete-vip.rasgado .bilhete-detalhes-inner {
+  border-top: 1px solid var(--line, #262E36);
+}
+
+.bilhete-detalhes-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  padding: 24px 28px 26px;
+  background: rgba(11, 13, 16, 0.55);
+  border-radius: 0 0 14px 14px;
+}
+
+.det-bloco {
+  background: var(--panel, #14181D);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.det-bloco-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, #262E36);
+}
+
+.det-bloco-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink, #F2F4F6);
+}
+
+.det-bloco-head span {
+  font-size: 12px;
+  color: var(--muted, #9AA4AE);
+}
+
+/* Lista de sessões dentro do bilhete rasgado */
+.sessoes-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sessao-item {
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--panel2, #1B2128);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 8px;
+}
+
+.sessao-item.principal {
+  border-color: rgba(225, 6, 0, 0.5);
+  background: linear-gradient(90deg, rgba(225, 6, 0, 0.16), var(--panel2, #1B2128) 65%);
+}
+
+.sessao-item.passada {
+  opacity: 0.48;
+}
+
+.sessao-item.a-seguir {
+  border-color: var(--cal-red);
+}
+
+.sessao-cod {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 6px;
+  background: #0E1116;
+  border: 1px solid var(--line, #262E36);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--muted, #9AA4AE);
+}
+
+.sessao-item.principal .sessao-cod,
+.sessao-item.a-seguir .sessao-cod {
+  background: var(--cal-red);
+  border-color: var(--cal-red);
+  color: #FFFFFF;
+}
+
+.sessao-nome {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink, #F2F4F6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sessao-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--cal-red);
+  color: #FFFFFF;
+}
+
+.sessao-tag.live {
+  background: #16A34A;
+}
+
+.sessao-tag.done {
+  background: #262E36;
+  color: var(--muted, #9AA4AE);
+}
+
+.sessao-hora {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessao-hora b {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ink, #F2F4F6);
+  line-height: 1.1;
+}
+
+.sessao-hora span {
+  font-size: 12px;
+  color: var(--muted, #9AA4AE);
+}
+
+/* Cartão de Circuito + Meteorologia */
+.det-lado-direito {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.circuito-info-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.circuito-dado {
+  background: var(--panel2, #1B2128);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.circuito-dado.largo {
+  grid-column: 1 / -1;
+}
+
+.circuito-dado small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted, #9AA4AE);
+  margin-bottom: 2px;
+}
+
+.circuito-dado strong {
+  font-size: 15px;
+  color: var(--ink, #F2F4F6);
+}
+
+.meteo-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meteo-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--panel2, #1B2128);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 8px;
+}
+
+.meteo-icone {
+  font-size: 32px;
+  line-height: 1;
+  flex: none;
+}
+
+.meteo-desc b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink, #F2F4F6);
+}
+
+.meteo-desc span {
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+}
+
+.meteo-metricas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.meteo-cel {
+  background: var(--panel2, #1B2128);
+  border: 1px solid var(--line, #262E36);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.meteo-cel small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted, #9AA4AE);
+  margin-bottom: 3px;
+}
+
+.meteo-cel b {
+  font-size: 15px;
+  color: var(--ink, #F2F4F6);
+  font-variant-numeric: tabular-nums;
+}
+
+.meteo-nota {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted, #9AA4AE);
+}
+
+/* ==========================================================================
+   CARIMBOS DE PASSAPORTE (CORRIDAS PASSADAS) & POR REALIZAR
+   ========================================================================== */
+
+.passaporte-sec-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 28px 0 16px;
+}
+
+.passaporte-sec-header h3 {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 120%;
+  text-transform: uppercase;
+  color: var(--ink, #F2F4F6);
+}
+
+.passaporte-sec-header span {
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+}
+
+.passaporte-grelha {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+  gap: 18px;
+}
+
+.passaporte-cartao {
+  position: relative;
+  overflow: hidden;
+  min-height: 214px;
+  padding: 18px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  border-radius: 10px;
+  border: 1px solid #2A323C;
+  background:
+    radial-gradient(circle at 12% 88%, rgba(212, 175, 55, 0.06), transparent 45%),
+    radial-gradient(circle at 86% 22%, rgba(225, 6, 0, 0.07), transparent 45%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.015) 0 1px,
+      transparent 1px 18px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.015) 0 1px,
+      transparent 1px 18px
+    ),
+    var(--cal-paper);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+
+.passaporte-cartao:hover {
+  transform: translateY(-3px);
+  border-color: #3D4856;
+}
+
+/* Moldura interior estilo página de passaporte */
+.passaporte-cartao::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed rgba(212, 175, 55, 0.18);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.passaporte-topo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--cal-gold);
+}
+
+.passaporte-serie {
+  color: var(--muted, #9AA4AE);
+  font-variant-numeric: tabular-nums;
+}
+
+.passaporte-info {
+  position: relative;
+  z-index: 1;
+}
+
+.passaporte-gp {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 115%;
+  text-transform: uppercase;
+  line-height: 1.05;
+  color: var(--ink, #F2F4F6);
+}
+
+.passaporte-circuito {
+  font-size: 13px;
+  color: var(--muted, #9AA4AE);
+  line-height: 1.35;
+}
+
+.passaporte-rodape {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.passaporte-pais {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted, #9AA4AE);
+}
+
+/* Carimbo Digital Vermelho Inclinado (Efeito Tinta / Borracha) */
+.carimbo-vencedor {
+  position: relative;
+  align-self: flex-end;
+  max-width: 100%;
+  padding: 8px 13px 7px;
+  border: 3px double rgba(239, 35, 35, 0.88);
+  border-radius: 7px;
+  background: rgba(225, 6, 0, 0.09);
+  color: #FF3B30;
+  text-align: center;
+  transform: rotate(var(--rot, -7deg));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 59, 48, 0.25),
+    0 2px 10px rgba(225, 6, 0, 0.16);
+  filter: drop-shadow(0 0 1px rgba(225, 6, 0, 0.55));
+  transition: transform 0.25s ease;
+}
+
+/* Textura granulada de carimbo de borracha */
+.carimbo-vencedor::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(18, 22, 28, 0.55) 1px, transparent 1.2px),
+    radial-gradient(rgba(18, 22, 28, 0.45) 0.8px, transparent 1px);
+  background-size: 7px 7px, 11px 9px;
+  background-position: 0 0, 3px 4px;
+  opacity: 0.52;
+  mix-blend-mode: multiply;
+}
+
+.passaporte-cartao:hover .carimbo-vencedor {
+  transform: rotate(calc(var(--rot, -7deg) + 2deg)) scale(1.03);
+}
+
+.carimbo-selo {
+  display: block;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.92;
+  border-bottom: 1px solid rgba(255, 59, 48, 0.45);
+  padding-bottom: 2px;
+  margin-bottom: 3px;
+}
+
+.carimbo-data {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.carimbo-piloto {
+  display: block;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
+  font-stretch: 112%;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  margin-top: 2px;
+  text-shadow: 0 0 1px rgba(255, 59, 48, 0.5);
+}
+
+.carimbo-equipa {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin-top: 1px;
+}
+
+/* Cartões de corridas futuras (Visto Pendente) */
+.passaporte-cartao.futura {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.012) 0 1px,
+      transparent 1px 18px
+    ),
+    #11151B;
+  border-style: dashed;
+  min-height: 170px;
+}
+
+.passaporte-cartao.futura::before {
+  border-color: rgba(154, 164, 174, 0.14);
+}
+
+.visto-pendente {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px dashed rgba(154, 164, 174, 0.45);
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted, #9AA4AE);
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE (TELEMÓVEL & TABLET)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .bilhete-detalhes-grid {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+}
+
+@media (max-width: 767px) {
+  .bilhete-topo {
+    grid-template-columns: 1fr;
+  }
+
+  .bilhete-corpo {
+    padding: 22px 20px 20px 26px;
+  }
+
+  .bilhete-corpo::before {
+    border-radius: 14px 0 0 0;
+  }
+
+  .vip-countdown {
+    margin-left: 0;
+  }
+
+  /* Picotado torna-se HORIZONTAL em ecrãs pequenos */
+  .bilhete-picotado {
+    height: 40px;
+    width: 100%;
+  }
+
+  .bilhete-picotado::before {
+    top: 50%;
+    bottom: auto;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    height: 0;
+    transform: translateY(-50%);
+    border-left: 0;
+    border-top: 2px dashed rgba(242, 244, 246, 0.28);
+  }
+
+  .picotado-entalhe-a,
+  .picotado-entalhe-b {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .picotado-entalhe-a { left: -13px; }
+  .picotado-entalhe-b { left: auto; right: -13px; }
+
+  .bilhete-canhoto {
+    border-radius: 0 0 14px 14px;
+    padding: 16px 20px 20px;
+    transform-origin: center top;
+  }
+
+  .bilhete-vip.rasgado .bilhete-picotado::before {
+    border-top-color: rgba(225, 6, 0, 0.7);
+  }
+
+  .bilhete-vip.rasgado .btn-tesoura {
+    transform: translateX(46%) rotate(180deg) scale(0.92);
+  }
+
+  .bilhete-vip.rasgado .bilhete-canhoto {
+    transform: translate3d(0, 14px, 0) rotate(1.6deg);
+    border-radius: 10px;
+  }
+
+  .bilhete-vip.rasgado .bilhete-detalhes-inner {
+    margin-top: 16px;
+  }
+
+  .sessao-item {
+    grid-template-columns: 50px 1fr auto;
+    gap: 10px;
+    padding: 9px 10px;
+  }
+
+  .sessao-nome {
+    font-size: 14px;
+  }
+
+  .sessao-hora b {
+    font-size: 16px;
+  }
+
+  .passaporte-grelha {
+    grid-template-columns: 1fr;
+  }
+
+  .passaporte-rodape {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .carimbo-vencedor {
+    align-self: flex-end;
+    transform: rotate(calc(var(--rot, -6deg) * 0.65));
+  }
+}
+
+@media (max-width: 420px) {
+  .meteo-metricas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .circuito-info-box {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bilhete-canhoto,
+  .bilhete-detalhes,
+  .btn-tesoura,
+  .carimbo-vencedor,
+  .passaporte-cartao {
+    transition: none !important;
+  }
+
+  .bilhete-dica-ponto {
+    animation: none !important;
+  }
+}

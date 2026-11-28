@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="calendario.css?v=2">
 <style>
 :root{
   --team:#E10600; --bg:#0B0D10; --panel:#14181D; --panel2:#1B2128; --ink:#F2F4F6; --muted:#9AA4AE; --line:#262E36;
@@ -118,6 +119,8 @@ footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);colo
     <li><a class="l" href="#proxima">Próxima</a></li>
     <li><a class="l" href="#calendario">Calendário</a></li>
     <li><a class="l" href="equipas.html">Equipas</a></li>
+    <li><a class="l" href="resultados.html">Resultados</a></li>
+    <li><a class="l" href="live.html">Live</a></li>
     <li><a class="l" href="#noticias">Notícias</a></li>
   </ul>
 </div></header>
@@ -158,8 +161,8 @@ footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);colo
 </div>
 
 <section id="calendario"><div class="wrap">
-  <div class="sec-h"><h2 class="disp">Calendário</h2><p>Horas de Lisboa · Transmissão em Portugal: DAZN</p></div>
-  <div id="weekends"></div>
+  <div class="sec-h"><h2 class="disp">Calendário</h2><p>Passaporte VIP de Paddock · Horários na tua hora local · Transmissão em Portugal: DAZN</p></div>
+  <div id="calendario-app"></div>
 </div></section>
 
 <section id="equipas"><div class="wrap">
@@ -235,10 +238,10 @@ function init(WEEKENDS, NEWS, TEAMS){
       when.appendChild(el("b", null, s.t ? fHour.format(new Date(s.t)) : "—"));
       when.appendChild(el("span", null, s.t ? fShort.format(new Date(s.t)) : "hora a confirmar"));
       row.appendChild(when);
-      card.appendChild(row);
+    if (box) card.appendChild(row);
       all.push({ gp: w.gp, n: s.n, start: s.t ? Date.parse(s.t) : null, end: s.t ? Date.parse(s.t) + s.d * 60000 : null, race: !!s.race, row: row, pill: pill });
     });
-    box.appendChild(card);
+    if (box) box.appendChild(card);
   });
 
   var tb = $("teams");
@@ -306,5 +309,6 @@ function init(WEEKENDS, NEWS, TEAMS){
   tick(); setInterval(tick, 1000);
 }
 </script>
+<script src="calendario.js?v=3"></script>
 </body>
 </html>

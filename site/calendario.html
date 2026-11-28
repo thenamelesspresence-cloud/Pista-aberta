@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendário VIP · Pista Aberta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<style>
+:root{
+  --team:#E10600; --bg:#0B0D10; --panel:#14181D; --panel2:#1B2128; --ink:#F2F4F6; --muted:#9AA4AE; --line:#262E36;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:90px;scroll-behavior:smooth;background:#0B0D10}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.5}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+.disp{font-style:italic;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.98;margin:0}
+
+/* navegação */
+.nav{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:14px}
+.logo{font-size:21px;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.logo i{display:inline-block;width:26px;height:14px;background:var(--team);transform:skewX(-24deg)}
+.nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;overflow-x:auto}
+.nav a.l{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+.nav a.l:hover,.nav a.l:focus-visible,.nav a.l.ativo{color:var(--ink)}
+@media(max-width:700px){.nav ul{gap:14px}.nav a.l{font-size:12px}}
+
+.cal-page{padding:48px 0 64px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 22px}
+.sec-h h1{font-size:clamp(28px,4.5vw,44px)}
+.sec-h p{margin:0;color:var(--muted);font-size:14px}
+footer{margin-top:40px;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+</style>
+<link rel="stylesheet" href="calendario.css?v=2">
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="logo disp" href="index.html#proxima"><i></i>Pista Aberta</a>
+  <ul>
+    <li><a class="l" href="index.html#proxima">Próxima</a></li>
+    <li><a class="l ativo" href="calendario.html">Calendário</a></li>
+    <li><a class="l" href="equipas.html">Equipas</a></li>
+    <li><a class="l" href="resultados.html">Resultados</a></li>
+    <li><a class="l" href="live.html">Live</a></li>
+  </ul>
+</div></header>
+
+<main class="wrap cal-page">
+  <section id="calendario">
+    <div class="sec-h">
+      <h1 class="disp">Calendário</h1>
+      <p>Passaporte VIP de Paddock · Horários na tua hora local · Dados Jolpica-F1 &amp; Open-Meteo</p>
+    </div>
+    <div id="calendario-app"></div>
+  </section>
+</main>
+
+<footer><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Dados do calendário e resultados: API Jolpica-F1. Previsão meteorológica: Open-Meteo.</div></footer>
+
+<script src="calendario.js?v=3"></script>
+</body>
+</html>
