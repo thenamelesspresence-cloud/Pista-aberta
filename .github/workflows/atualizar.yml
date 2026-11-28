@@ -12,7 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/update.mjs
+      - name: Atualizar dados
+        run: node scripts/update.mjs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Guardar alterações
         run: |
           if [ -n "$(git status --porcelain)" ]; then

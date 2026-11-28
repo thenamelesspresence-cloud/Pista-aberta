@@ -80,7 +80,7 @@
   function normalize(raw) {
     if (!raw || typeof raw !== "object") return null;
     var link = textValue(raw.link, raw.u, raw.url);
-    var title = textValue(raw.title, raw.t);
+    var title = textValue(raw.title, raw.titulo, raw.t);
     if (!/^https?:\/\//i.test(link) || !title) return null;
 
     var source = textValue(raw.source, raw.nome, raw.s) || "Fonte RSS";
@@ -162,9 +162,9 @@
   function imagePlaceholder(label) {
     var placeholder = el("div", "media-placeholder");
     placeholder.setAttribute("role", "img");
-    placeholder.setAttribute("aria-label", label || "Imagem não disponível");
+    placeholder.setAttribute("aria-label", label || "Capa editorial F1");
     placeholder.appendChild(el("span", "placeholder-mark", "F1"));
-    placeholder.appendChild(el("span", "placeholder-copy", "Imagem indisponível"));
+    placeholder.appendChild(el("span", "placeholder-copy", "PISTA ABERTA"));
     return placeholder;
   }
 
@@ -211,7 +211,7 @@
     document.getElementById("reader-label").textContent = isVideo ? "F1 / VÍDEO" : "F1 / NOTÍCIA";
     document.getElementById("reader-title").textContent = item.title;
     document.getElementById("reader-meta").textContent = item.source + " · " + formatDate(item.date);
-    document.getElementById("reader-summary").textContent = item.summary || "Esta notícia não inclui um resumo no feed.";
+    document.getElementById("reader-summary").textContent = item.summary || "Consulte a fonte para mais detalhes.";
     var source = document.getElementById("reader-source");
     source.href = item.link;
     source.textContent = isVideo ? "Ver no YouTube ↗" : "Ler a notícia na fonte ↗";
@@ -394,6 +394,7 @@
     videoThumbnails.textContent = "";
     var empty = document.getElementById("videos-empty");
     empty.hidden = videoItems.length > 0;
+    if (!videoItems.length) empty.textContent = "Os próximos vídeos oficiais aparecerão aqui após a sincronização.";
     if (!videoItems.length) return;
 
     var main = videoItems[0];

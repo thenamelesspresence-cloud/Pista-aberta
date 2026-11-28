@@ -2,7 +2,25 @@
   {
     "nome": "Autosport.pt",
     "url": "https://www.autosport.pt/feed/",
-    "filtro": "/formula1/"
+    "filtro": "/formula1/",
+    "articleHosts": ["autosport.pt", "www.autosport.pt"]
+  },
+  {
+    "nome": "UOL Esporte",
+    "url": "https://rss.uol.com.br/feed/esporte.xml",
+    "f1Only": true,
+    "articleHosts": ["www.uol.com.br", "esporte.uol.com.br"]
+  },
+  {
+    "nome": "F1Mania",
+    "url": "https://www.f1mania.net/feed/",
+    "f1Only": true,
+    "articleHosts": ["f1mania.net", "www.f1mania.net"]
+  },
+  {
+    "nome": "Grande Prêmio",
+    "url": "https://grandepremio.com/br/feed/",
+    "f1Only": true
   },
   {
     "nome": "Formula 1 · YouTube",
