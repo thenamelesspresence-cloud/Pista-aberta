@@ -3,8 +3,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const URL_METEO = "https://api.open-meteo.com/v1/forecast";
   const URL_MAPAS = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/";
   const URL_OPENF1_BASE = "https://api.openf1.org/v1";
-  const URL_OPENF1_WEATHER = `${URL_OPENF1_BASE}/weather?session_key=latest`;
-  const URL_OPENF1_CONTROL = `${URL_OPENF1_BASE}/race_control?session_key=latest`;
+  const WORKER_URL = 'https://workers.dev';
 
   const INFO_CIRCUITOS = {
     bahrain: { curvas: 15, termos: ["sakhir", "bahrain"] },
@@ -76,11 +75,279 @@ document.addEventListener("DOMContentLoaded", function () {
   const nomeCircuito = document.getElementById("nome-circuito");
   const listaDirecao = document.getElementById("lista-direcao");
   const listaResumo = document.getElementById("lista-resumo");
+  const liveStandingsBody = document.getElementById("live-standings-body");
+  const liveControlMessages = document.getElementById("live-control-messages");
+  const liveTimingStatus = document.getElementById("live-timing-status");
+  const liveSourceBadge = document.getElementById("live-source-badge");
 
   let zoomAtual = 1;
   let panX = 0;
   let panY = 0;
   let panZoomLigado = false;
+  let liveTimingRequestAtiva = false;
+  let openF1FallbackCache = null;
+  let openF1FallbackAttemptedAt = 0;
+  let openF1NextRequestAt = 0;
+
+  function valorFeed(valor) {
+    if (valor && typeof valor === "object") return valor.Value ?? valor.value ?? "";
+    return valor ?? "";
+  }
+
+  function obterLinhasTiming(payload) {
+    const linhas = payload?.timing?.data?.Lines || payload?.timing?.data?.lines;
+    return linhas && typeof linhas === "object" ? linhas : {};
+  }
+
+  function obterStintsTiming(payload, driverNumber) {
+    const linhas = payload?.timing?.app?.Lines || payload?.timing?.app?.lines || {};
+    const stints = linhas[driverNumber]?.Stints || linhas[driverNumber]?.stints || [];
+    return Array.isArray(stints) && stints.length ? stints[stints.length - 1] : null;
+  }
+
+  function obterComposto(compound) {
+    const valor = String(compound || "").toUpperCase();
+    if (valor.includes("SOFT") || valor === "S") return { label: "S", classe: "soft" };
+    if (valor.includes("MEDIUM") || valor === "M") return { label: "M", classe: "medium" };
+    if (valor.includes("HARD") || valor === "H") return { label: "H", classe: "hard" };
+    if (valor.includes("INTER")) return { label: "I", classe: "inter" };
+    if (valor.includes("WET")) return { label: "W", classe: "wet" };
+    return { label: valor || "—", classe: "" };
+  }
+
+  function adicionarCelula(linha, valor, classe) {
+    const celula = document.createElement("td");
+    if (classe) celula.className = classe;
+    celula.textContent = String(valor ?? "—");
+    linha.appendChild(celula);
+    return celula;
+  }
+
+  function renderizarClassificacao(classificados) {
+    if (!classificados.length) {
+      liveStandingsBody.replaceChildren();
+      const linhaVazia = document.createElement("tr");
+      const celula = document.createElement("td");
+      celula.className = "live-empty";
+      celula.colSpan = 6;
+      celula.textContent = "A aguardar a classificação da última sessão disponível.";
+      linhaVazia.appendChild(celula);
+      liveStandingsBody.appendChild(linhaVazia);
+      return;
+    }
+
+    liveStandingsBody.replaceChildren();
+    classificados.forEach(piloto => {
+      const tr = document.createElement("tr");
+      adicionarCelula(tr, piloto.position, "live-position");
+
+      const equipaCell = document.createElement("td");
+      equipaCell.className = "live-team-cell";
+      const barraEquipa = document.createElement("span");
+      barraEquipa.className = "live-team-bar";
+      barraEquipa.setAttribute("aria-label", piloto.team || "Equipa");
+      const corEquipa = String(piloto.teamColor || "").replace(/^#/, "");
+      if (/^[0-9a-f]{6}$/i.test(corEquipa)) {
+        barraEquipa.style.setProperty("--live-team-color", `#${corEquipa}`);
+      }
+      equipaCell.appendChild(barraEquipa);
+      tr.appendChild(equipaCell);
+      adicionarCelula(tr, piloto.code || "---", "live-code");
+      adicionarCelula(tr, piloto.name || "Piloto", "live-driver");
+
+      const composto = obterComposto(piloto.compound);
+      const pneuCell = document.createElement("td");
+      const badgePneu = document.createElement("span");
+      badgePneu.className = `live-tyre-compound${composto.classe ? ` live-tyre-${composto.classe}` : ""}`;
+      badgePneu.textContent = composto.label;
+      pneuCell.appendChild(badgePneu);
+      tr.appendChild(pneuCell);
+      adicionarCelula(tr, piloto.gap, "live-gap");
+      liveStandingsBody.appendChild(tr);
+    });
+  }
+
+  function renderizarMensagensLive(feed) {
+    const mensagens = Array.isArray(feed)
+      ? [...feed]
+        .sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
+        .slice(-15)
+        .reverse()
+      : [];
+    liveControlMessages.replaceChildren();
+
+    if (!mensagens.length) {
+      const item = document.createElement("li");
+      item.textContent = "Sem mensagens de Direção de Prova registadas na última sessão.";
+      liveControlMessages.appendChild(item);
+      return;
+    }
+
+    mensagens.forEach(mensagem => {
+      const item = document.createElement("li");
+      const detalhe = document.createElement("small");
+      const hora = mensagem.Utc || mensagem.Time || mensagem.Date || mensagem.date;
+      const dataValida = hora ? new Date(hora) : null;
+      const horaFormatada = dataValida && !Number.isNaN(dataValida.getTime())
+        ? dataValida.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })
+        : "";
+      const bandeira = mensagem.Flag || mensagem.flag || "";
+      const categoria = mensagem.Category || mensagem.category || "";
+      detalhe.textContent = [horaFormatada, bandeira, categoria].filter(Boolean).join(" · ") || "Direção de Prova";
+      const texto = document.createElement("span");
+      texto.textContent = mensagem.Message || mensagem.message || "Mensagem sem descrição.";
+      const bandeiraNormalizada = String(bandeira).toUpperCase();
+      if (bandeiraNormalizada.includes("RED")) item.classList.add("live-flag-red");
+      else if (bandeiraNormalizada.includes("GREEN")) item.classList.add("live-flag-green");
+      else if (bandeiraNormalizada.includes("BLUE")) item.classList.add("live-flag-blue");
+      else if (bandeiraNormalizada.includes("YELLOW")) item.classList.add("live-flag-yellow");
+      item.append(detalhe, texto);
+      liveControlMessages.appendChild(item);
+    });
+  }
+
+  function normalizarWorkerClassificacao(payload) {
+    const linhas = obterLinhasTiming(payload);
+    const drivers = payload?.drivers?.Drivers || payload?.drivers || {};
+    if (!Object.keys(linhas).length || !Object.keys(drivers).length) return null;
+
+    return Object.entries(linhas)
+      .map(([numero, dados]) => {
+        const piloto = drivers[numero] || {};
+        const stint = obterStintsTiming(payload, numero);
+        const posicao = dados.ShowPosition || dados.Position;
+        const intervalo = valorFeed(dados.IntervalToPositionAhead);
+        const gap = intervalo || valorFeed(dados.GapToLeader) || (String(posicao) === "1" ? "Líder" : "—");
+        return {
+          position: posicao,
+          team: piloto.TeamName || piloto.teamName || "",
+          teamColor: piloto.TeamColour || piloto.teamColour || "",
+          code: piloto.Tla || piloto.tla || "",
+          name: piloto.FullName || piloto.fullName || piloto.RacingNumber || numero,
+          compound: stint?.Compound || stint?.compound || "",
+          gap
+        };
+      })
+      .filter(piloto => piloto.position != null)
+      .sort((a, b) => (Number(a.position) || Infinity) - (Number(b.position) || Infinity));
+  }
+
+  function ultimosPorPiloto(registos) {
+    const ordenados = [...(registos || [])].sort(
+      (a, b) => Date.parse(a.date || a.date_start || 0) - Date.parse(b.date || b.date_start || 0)
+    );
+    const porPiloto = new Map();
+    ordenados.forEach(registo => {
+      if (registo.driver_number != null) porPiloto.set(String(registo.driver_number), registo);
+    });
+    return porPiloto;
+  }
+
+  function normalizarOpenF1Classificacao(dados) {
+    const pilotos = new Map((dados.drivers || []).map(piloto => [String(piloto.driver_number), piloto]));
+    const stints = new Map();
+    (dados.stints || []).forEach(stint => {
+      const chave = String(stint.driver_number);
+      const atual = stints.get(chave);
+      if (!atual || Number(stint.stint_number) >= Number(atual.stint_number)) stints.set(chave, stint);
+    });
+    const posicoes = ultimosPorPiloto(dados.positions);
+    const voltas = ultimosPorPiloto(dados.laps);
+    const numeros = new Set([...posicoes.keys(), ...pilotos.keys()]);
+
+    return [...numeros].map(numero => {
+      const piloto = pilotos.get(numero) || {};
+      const posicao = posicoes.get(numero) || {};
+      const volta = voltas.get(numero) || {};
+      const stint = stints.get(numero) || {};
+      const duracaoVolta = Number(volta.lap_duration);
+      const tempoVolta = Number.isFinite(duracaoVolta) && duracaoVolta > 0
+        ? `${Math.floor(duracaoVolta / 60)}:${(duracaoVolta % 60).toFixed(3).padStart(6, "0")}`
+        : "—";
+      return {
+        position: posicao.position ?? "—",
+        team: piloto.team_name || "",
+        teamColor: piloto.team_colour || "",
+        code: piloto.name_acronym || "",
+        name: piloto.full_name || piloto.broadcast_name || `Piloto ${numero}`,
+        compound: stint.compound || "",
+        gap: tempoVolta
+      };
+    }).sort((a, b) => (Number(a.position) || Infinity) - (Number(b.position) || Infinity));
+  }
+
+  async function obterFallbackOpenF1() {
+    const agora = Date.now();
+    if (openF1FallbackCache && agora - openF1FallbackAttemptedAt < 60000) return openF1FallbackCache;
+    if (!openF1FallbackCache && agora - openF1FallbackAttemptedAt < 60000) return null;
+    openF1FallbackAttemptedAt = agora;
+
+    const [positions, stints, drivers, laps, messages] = await Promise.all([
+      pedirJsonOpenF1("/position?session_key=latest"),
+      pedirJsonOpenF1("/stints?session_key=latest"),
+      pedirJsonOpenF1("/drivers?session_key=latest"),
+      pedirJsonOpenF1("/laps?session_key=latest"),
+      pedirJsonOpenF1("/race_control?session_key=latest")
+    ]);
+    const dados = { positions, stints, drivers, laps, messages };
+    const temDados = Object.values(dados).some(registos => Array.isArray(registos) && registos.length);
+    if (temDados) openF1FallbackCache = dados;
+    else console.warn("OpenF1 ainda não disponibilizou dados para a última sessão.");
+    return openF1FallbackCache || dados;
+  }
+
+  function atualizarEstadoLiveTiming(tipo, detalhe) {
+    liveSourceBadge.hidden = false;
+    liveSourceBadge.className = `live-source-badge ${tipo === "live" ? "is-live" : tipo === "fallback" ? "is-fallback" : ""}`;
+    liveSourceBadge.textContent = tipo === "live"
+      ? "LIVE TELEMETRY"
+      : tipo === "fallback"
+        ? "ÚLTIMA SESSÃO CONCLUÍDA"
+        : "A AGUARDAR DADOS";
+    liveTimingStatus.textContent = detalhe;
+  }
+
+  async function atualizarLiveTiming() {
+    if (liveTimingRequestAtiva) return;
+    liveTimingRequestAtiva = true;
+    try {
+      let payload = null;
+      try {
+        const resposta = await fetch(WORKER_URL, { cache: "no-store" });
+        if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}`);
+        payload = await resposta.json();
+        if (!payload || payload.ok !== true) throw new Error("Resposta inválida do Worker de live timing");
+      } catch (erro) {
+        console.error("Erro no Worker de live timing:", erro);
+      }
+
+      const classificacaoLive = payload ? normalizarWorkerClassificacao(payload) : null;
+      if (classificacaoLive?.length) {
+        renderizarClassificacao(classificacaoLive);
+        const mensagens = payload.messages?.Messages || payload.messages?.messages || payload.messages;
+        renderizarMensagensLive(mensagens);
+        const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        atualizarEstadoLiveTiming("live", `Atualizado às ${hora} · próxima atualização em 15 s`);
+        return;
+      }
+
+      const fallback = await obterFallbackOpenF1();
+      const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const fallbackTemDados = fallback
+        && Object.values(fallback).some(registos => Array.isArray(registos) && registos.length);
+      if (fallbackTemDados) {
+        renderizarClassificacao(normalizarOpenF1Classificacao(fallback));
+        renderizarMensagensLive(fallback.messages);
+        atualizarEstadoLiveTiming("fallback", `Dados OpenF1 · verificação às ${hora}`);
+      } else {
+        renderizarClassificacao([]);
+        renderizarMensagensLive([]);
+        atualizarEstadoLiveTiming("unavailable", "A aguardar dados OpenF1 · nova tentativa em 15 s");
+      }
+    } finally {
+      liveTimingRequestAtiva = false;
+    }
+  }
 
   function obterTodasSessoes(races) {
     const lista = [];
@@ -167,6 +434,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   async function pedirJsonOpenF1(caminho) {
     try {
+      const agora = Date.now();
+      const inicioPedido = Math.max(agora, openF1NextRequestAt);
+      openF1NextRequestAt = inicioPedido + 450;
+      const espera = inicioPedido - agora;
+      if (espera > 0) await new Promise(resolve => setTimeout(resolve, espera));
+
       const resp = await fetch(`${URL_OPENF1_BASE}${caminho}`);
       if (!resp.ok) return null;
       const dados = await resp.json();
@@ -629,50 +902,44 @@ document.addEventListener("DOMContentLoaded", function () {
   async function carregarDadosOpenF1(localizacao) {
     let meteoCarregada = false;
     try {
-      const [resWeather, resControl] = await Promise.allSettled([
-        fetch(URL_OPENF1_WEATHER),
-        fetch(URL_OPENF1_CONTROL)
+      const [weatherArr, controlArr] = await Promise.all([
+        pedirJsonOpenF1("/weather?session_key=latest"),
+        pedirJsonOpenF1("/race_control?session_key=latest")
       ]);
 
-      if (resWeather.status === "fulfilled" && resWeather.value.ok) {
-        const weatherArr = await resWeather.value.json();
-        if (Array.isArray(weatherArr) && weatherArr.length > 0) {
-          const validos = weatherArr.filter(w => w.track_temperature != null || w.air_temperature != null);
-          const ultimo = validos.at(-1) || weatherArr.at(-1);
-          if (ultimo) {
-            if (ultimo.air_temperature != null) tempAr.textContent = `${ultimo.air_temperature} °C`;
-            if (ultimo.track_temperature != null) tempPista.textContent = `${ultimo.track_temperature} °C`;
-            if (ultimo.rainfall != null) chuva.textContent = Number(ultimo.rainfall) > 0 ? "Com chuva" : "Sem chuva";
-            if (ultimo.humidity != null) humidade.textContent = `${ultimo.humidity} %`;
-            if (ultimo.wind_speed != null) vento.textContent = `${(Number(ultimo.wind_speed) * 3.6).toFixed(1)} km/h`;
-            meteoCarregada = true;
-          }
+      if (Array.isArray(weatherArr) && weatherArr.length > 0) {
+        const validos = weatherArr.filter(w => w.track_temperature != null || w.air_temperature != null);
+        const ultimo = validos.at(-1) || weatherArr.at(-1);
+        if (ultimo) {
+          if (ultimo.air_temperature != null) tempAr.textContent = `${ultimo.air_temperature} °C`;
+          if (ultimo.track_temperature != null) tempPista.textContent = `${ultimo.track_temperature} °C`;
+          if (ultimo.rainfall != null) chuva.textContent = Number(ultimo.rainfall) > 0 ? "Com chuva" : "Sem chuva";
+          if (ultimo.humidity != null) humidade.textContent = `${ultimo.humidity} %`;
+          if (ultimo.wind_speed != null) vento.textContent = `${(Number(ultimo.wind_speed) * 3.6).toFixed(1)} km/h`;
+          meteoCarregada = true;
         }
       }
 
-      if (resControl.status === "fulfilled" && resControl.value.ok) {
-        const controlArr = await resControl.value.json();
-        if (Array.isArray(controlArr) && controlArr.length > 0) {
-          const ultimas5 = controlArr.slice(-5).reverse();
-          listaDirecao.innerHTML = ultimas5.map(msg => {
-            const hora = new Date(msg.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-            const bandeira = msg.flag ? ` [${msg.flag}]` : "";
-            return `<li><small>${hora}${bandeira}</small>${msg.message}</li>`;
-          }).join(" ");
+      if (Array.isArray(controlArr) && controlArr.length > 0) {
+        const ultimas5 = controlArr.slice(-5).reverse();
+        listaDirecao.innerHTML = ultimas5.map(msg => {
+          const hora = new Date(msg.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+          const bandeira = msg.flag ? ` [${msg.flag}]` : "";
+          return `<li><small>${hora}${bandeira}</small>${msg.message}</li>`;
+        }).join(" ");
 
-          const destaques = controlArr
-            .filter(m => m.flag === "RED" || m.category === "SafetyCar" || (m.message && m.message.includes("INCIDENT")))
-            .slice(-4)
-            .reverse();
+        const destaques = controlArr
+          .filter(m => m.flag === "RED" || m.category === "SafetyCar" || (m.message && m.message.includes("INCIDENT")))
+          .slice(-4)
+          .reverse();
 
-          if (destaques.length > 0) {
-            listaResumo.innerHTML = destaques.map(d => {
-              const hora = new Date(d.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-              return `<li><small>${hora} — ${d.category}</small>${d.message}</li>`;
-            }).join("");
-          } else {
-            listaResumo.innerHTML = `<li>Sem bandeiras vermelhas ou Safety Car registados na última sessão.</li>`;
-          }
+        if (destaques.length > 0) {
+          listaResumo.innerHTML = destaques.map(d => {
+            const hora = new Date(d.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+            return `<li><small>${hora} — ${d.category}</small>${d.message}</li>`;
+          }).join("");
+        } else {
+          listaResumo.innerHTML = `<li>Sem bandeiras vermelhas ou Safety Car registados na última sessão.</li>`;
         }
       }
     } catch (e) {
@@ -726,4 +993,6 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   iniciarLive();
+  atualizarLiveTiming();
+  setInterval(atualizarLiveTiming, 15000);
 });

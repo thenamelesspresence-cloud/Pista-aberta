@@ -354,6 +354,51 @@
     </div>
   </div>
 
+  <section class="live-timing" aria-labelledby="live-timing-title">
+    <div class="live-timing-heading">
+      <div>
+        <p class="live-timing-kicker">Live Timing · FIA</p>
+        <h2 id="live-timing-title">Torre de Tempos &amp; Direção de Prova ao Vivo</h2>
+      </div>
+      <div class="live-timing-meta">
+        <span class="live-source-badge" id="live-source-badge" hidden></span>
+        <p class="live-timing-status" id="live-timing-status" role="status" aria-live="polite">
+          A ligar aos dados em direto...
+        </p>
+      </div>
+    </div>
+
+    <div class="live-timing-grid">
+      <section class="cartao live-timing-card" aria-labelledby="live-standings-title">
+        <h3 id="live-standings-title">Classificação / Torre de Tempos</h3>
+        <div class="live-table-scroll">
+          <table class="live-standings">
+            <thead>
+              <tr>
+                <th scope="col">Pos.</th>
+                <th scope="col" aria-label="Cor da equipa">Equipa</th>
+                <th scope="col">Código</th>
+                <th scope="col">Piloto</th>
+                <th scope="col">Composto</th>
+                <th scope="col">Diferença / Tempo</th>
+              </tr>
+            </thead>
+            <tbody id="live-standings-body">
+              <tr><td class="live-empty" colspan="6">À espera da classificação da sessão...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="cartao live-timing-card" aria-labelledby="live-control-title">
+        <h3 id="live-control-title">Direção de Prova / Race Control</h3>
+        <ul class="live-control-messages" id="live-control-messages" aria-live="polite">
+          <li>A aguardar mensagens da Direção de Prova...</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
   <!-- Painéis Inferiores -->
   <div class="grelha-inferior">
     <div class="cartao">
