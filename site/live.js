@@ -120,6 +120,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let sectorFlagStates = {};
   let redFlagResumeTime = null;
   let pontosCircuitoSvg = [];
+  let openF1FallbackAllowed = false;
   const radioDriverProfileFallbacks = {
     "41": {
       code: "LIN",
@@ -655,6 +656,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!payload || payload.ok !== true) throw new Error("Resposta inválida do Worker de live timing");
       } catch (erro) {
         console.error("Erro no Worker de live timing:", erro);
+        openF1FallbackAllowed = true;
+      }
+      if (payload) {
+        openF1FallbackAllowed = payload.source === "openf1-fallback"
+          || payload.source === "unavailable"
+          || payload.active === false;
       }
 
       if (payload?.source === "f1-live") {
@@ -730,6 +737,18 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         atualizarEstadoLiveTiming("live", `Atualizado às ${hora} · próxima atualização em 15 s`);
+        return;
+      }
+
+      const podeUsarFallbackOpenF1 = !payload
+        || payload.ok !== true
+        || payload.active === false
+        || payload.source === "unavailable";
+      if (!podeUsarFallbackOpenF1) {
+        atualizarEstadoLiveTiming(
+          "unavailable",
+          "Sessão F1 identificada · à espera dos feeds oficiais"
+        );
         return;
       }
 
@@ -1342,6 +1361,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function pedirJsonOpenF1(caminho) {
+    if (!openF1FallbackAllowed) return null;
     try {
       const agora = Date.now();
       const inicioPedido = Math.max(agora, openF1NextRequestAt);

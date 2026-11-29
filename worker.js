@@ -2,7 +2,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Max-Age": "86400"
+  "Access-Control-Max-Age": "86400",
+  "Cache-Control": "no-store"
 };
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
