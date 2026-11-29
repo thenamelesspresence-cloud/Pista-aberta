@@ -308,6 +308,11 @@
         <span class="panel-live-mark"><i></i> TRACK DATA</span>
       </div>
       <div class="mapa-box" id="mapa-box" data-track-status="green">
+        <div class="map-event-banner" id="map-event-banner" hidden role="status" aria-live="polite"></div>
+        <div class="red-flag-banner" id="red-flag-banner" hidden role="status" aria-live="assertive">
+          <strong>RED FLAG - CORRIDA INTERROMPIDA</strong>
+          <span id="red-flag-resume">A aguardar direção de corrida</span>
+        </div>
         <div class="controlos-mapa" role="group" aria-label="Controlos de zoom do mapa">
           <button id="zoom-in" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
           <button id="zoom-out" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
@@ -451,11 +456,12 @@
                 <th scope="col">Código</th>
                 <th scope="col">Piloto</th>
                 <th scope="col">Composto</th>
+                <th scope="col" class="live-pits-heading">Pits</th>
                 <th scope="col">Diferença / Tempo</th>
               </tr>
             </thead>
             <tbody id="live-standings-body">
-              <tr><td class="live-empty" colspan="6">À espera da classificação da sessão...</td></tr>
+              <tr><td class="live-empty" colspan="7">À espera da classificação da sessão...</td></tr>
             </tbody>
           </table>
         </div>

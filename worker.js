@@ -6,6 +6,7 @@ const CORS_HEADERS = {
 };
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
+const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
 const FEED_FILES = {
   timingData: { name: "TimingData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   timingAppData: { name: "TimingAppData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
@@ -124,6 +125,41 @@ async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio =
   return {};
 }
 
+async function fetchOpenF1Array(path) {
+  try {
+    const response = await fetch(`${OPENF1_API_ORIGIN}${path}`, {
+      headers: { "Accept": "application/json" },
+      cf: { cacheTtl: 10, cacheEverything: true }
+    });
+    if (!response.ok) {
+      console.warn(`OpenF1 ${path} respondeu com HTTP ${response.status}.`);
+      return null;
+    }
+    const dados = await response.json();
+    if (!Array.isArray(dados)) {
+      console.warn(`OpenF1 ${path} devolveu uma resposta inválida.`);
+      return null;
+    }
+    return dados;
+  } catch (erro) {
+    console.warn(`Não foi possível consultar OpenF1 ${path}.`, erro);
+    return null;
+  }
+}
+
+async function fetchOpenF1Stints() {
+  const sessoes = await fetchOpenF1Array("/sessions?session_key=latest");
+  const sessionKey = sessoes?.[0]?.session_key;
+  if (sessionKey == null) return null;
+
+  const filtroSessao = `?session_key=${encodeURIComponent(sessionKey)}`;
+  const [stints, laps] = await Promise.all([
+    fetchOpenF1Array(`/stints${filtroSessao}`),
+    fetchOpenF1Array(`/laps${filtroSessao}`)
+  ]);
+  return { sessionKey, stints, laps };
+}
+
 function normalizarPosicoes(feed) {
   const raiz = feed?.Position || feed?.position || feed || {};
   const entradas = raiz.Entries || raiz.entries || raiz.Lines || raiz.lines || raiz;
@@ -141,7 +177,16 @@ function normalizarPosicoes(feed) {
     if (![X, Y, Z].every(Number.isFinite)) continue;
 
     const numero = String(entrada.RacingNumber || entrada.racingNumber || entrada.Number || chave);
-    posicoes[numero] = { X, Y, Z };
+    const estadoPista = {};
+    for (const campo of [
+      "isOnTrack", "IsOnTrack", "hasLivePosition", "HasLivePosition",
+      "inPit", "InPit", "isInPit", "IsInPit", "isPitLane", "IsPitLane",
+      "inPitLane", "InPitLane", "pitLane", "PitLane", "pitStatus", "PitStatus"
+    ]) {
+      const valorEstado = entrada[campo] ?? valor[campo];
+      if (valorEstado != null) estadoPista[campo] = valorEstado;
+    }
+    posicoes[numero] = { X, Y, Z, ...estadoPista };
   }
   return posicoes;
 }
@@ -236,16 +281,20 @@ export default {
         timing: { data: {}, app: {} },
         messages: {},
         position: {},
+        openF1: null,
         radio: []
       }));
     }
 
-    const feeds = await Promise.all(
-      Object.entries(FEED_FILES).map(async ([key, feed]) => [
-        key,
-        await fetchFeed(session, feed.name, feed.extensions, key === "radio")
-      ])
-    );
+    const [feeds, openF1] = await Promise.all([
+      Promise.all(
+        Object.entries(FEED_FILES).map(async ([key, feed]) => [
+          key,
+          await fetchFeed(session, feed.name, feed.extensions, key === "radio")
+        ])
+      ),
+      fetchOpenF1Stints()
+    ]);
     const data = Object.fromEntries(feeds);
 
     return respond(JSON.stringify({
@@ -258,6 +307,7 @@ export default {
       },
       messages: data.messages,
       position: normalizarPosicoes(data.position),
+      openF1,
       radio: normalizarRadio(data.radio, session)
     }));
   }

@@ -1296,6 +1296,12 @@ body.news-page {
 .live-tyre-inter { background: #16834A; color: #FFF; }
 .live-tyre-wet { background: #1769AA; color: #FFF; }
 
+.live-tyre-info { display: inline-flex; align-items: center; gap: 6px; }
+.live-tyre-age { color: #94A3B8; font-size: 9px; font-weight: 600; }
+.live-standings .live-pits-heading,
+.live-standings .live-pit-stops { min-width: 42px; text-align: center; }
+.live-standings .live-pit-stops { color: #C8D0D8; font-variant-numeric: tabular-nums; }
+
 .live-standings .live-gap {
     color: #D7DCE1;
     text-align: right;
@@ -1311,7 +1317,7 @@ body.news-page {
     display: flex;
     max-height: 390px;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     overflow-y: auto;
     padding: 0;
     list-style: none;
@@ -1320,25 +1326,48 @@ body.news-page {
 .live-control-messages li {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 9px 11px;
-    border-left: 3px solid #E10600;
+    gap: 10px;
+    padding: 14px 16px;
+    border-left: 5px solid #82909C;
     border-radius: 5px;
     background: #1B2128;
-    color: #F2F4F6;
-    font-size: 12px;
+    color: #F1F5F9;
+    font-size: 1.05rem;
+    line-height: 1.45;
 }
 
-.live-control-messages li small {
-    color: #9AA4AE;
-    font-size: 10px;
-    font-weight: 700;
+.live-control-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
 }
 
-.live-control-messages li.live-flag-red { border-left-color: #E10600; }
-.live-control-messages li.live-flag-yellow { border-left-color: #FACC15; }
-.live-control-messages li.live-flag-green { border-left-color: #22C55E; }
+.live-control-time { color: #F8FAFC; font-size: .95rem; font-weight: 700; }
+.live-control-category {
+    padding: 3px 8px;
+    border: 1px solid rgba(148, 163, 184, .38);
+    border-radius: 4px;
+    background: rgba(148, 163, 184, .12);
+    color: #CBD5E1;
+    font-size: .8rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.live-control-message-text { color: #F1F5F9; }
+.live-control-driver { color: #FFF; font-weight: 800; }
+.live-control-messages li.live-flag-red { border-left-color: #EF4444; }
+.live-control-messages li.live-flag-red .live-control-category { border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .16); color: #FCA5A5; }
+.live-control-messages li.live-flag-yellow { border-left-color: #F5C518; }
+.live-control-messages li.live-flag-yellow .live-control-category { border-color: rgba(245, 197, 24, .55); background: rgba(245, 197, 24, .14); color: #FDE68A; }
+.live-control-messages li.live-flag-green { border-left-color: #00D27F; }
+.live-control-messages li.live-flag-green .live-control-category { border-color: rgba(0, 210, 127, .5); background: rgba(0, 210, 127, .14); color: #86EFAC; }
 .live-control-messages li.live-flag-blue { border-left-color: #38BDF8; }
+.live-control-messages li.live-flag-blue .live-control-category { border-color: rgba(56, 189, 248, .5); background: rgba(56, 189, 248, .14); color: #7DD3FC; }
+.live-control-messages li.live-flag-neutral { border-left-color: #82909C; }
+.live-control-messages li.live-flag-neutral .live-control-category { border-color: rgba(148, 163, 184, .38); background: rgba(148, 163, 184, .12); color: #CBD5E1; }
 
 .driver-tracker-panel {
     position: absolute;
@@ -1937,7 +1966,58 @@ body.live-hud-page .mapa-box {
 body.live-hud-page .mapa-box[data-track-status="green"] { --track-status-color: #00D27F; }
 body.live-hud-page .mapa-box[data-track-status="yellow"] { --track-status-color: #F5C518; }
 body.live-hud-page .mapa-box[data-track-status="orange"] { --track-status-color: #FF8000; }
+body.live-hud-page .mapa-box[data-track-status="sc"],
+body.live-hud-page .mapa-box[data-track-status="sc"] { --track-status-color: #FF9800; }
+body.live-hud-page .mapa-box[data-track-status="vsc"] { --track-status-color: #F5C518; }
 body.live-hud-page .mapa-box[data-track-status="red"] { --track-status-color: #E10600; }
+
+body.live-hud-page .map-event-banner,
+body.live-hud-page .red-flag-banner {
+    position: absolute;
+    z-index: 9;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateX(-50%);
+    max-width: calc(100% - 150px);
+    padding: 9px 16px;
+    border: 1px solid rgba(255, 152, 0, .85);
+    background: rgba(24, 19, 10, .95);
+    color: #FFE082;
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .12em;
+    text-align: center;
+    box-shadow: 0 0 22px rgba(255, 152, 0, .24);
+}
+
+body.live-hud-page .map-event-banner { top: 13px; }
+body.live-hud-page .map-event-banner[data-status="vsc"] {
+    border-color: rgba(245, 197, 24, .9);
+    background: rgba(29, 25, 8, .96);
+    color: #FFE761;
+    box-shadow: 0 0 22px rgba(245, 197, 24, .28);
+}
+body.live-hud-page .map-event-banner[hidden],
+body.live-hud-page .red-flag-banner[hidden] { display: none; }
+
+body.live-hud-page .red-flag-banner {
+    top: 58px;
+    flex-direction: column;
+    gap: 7px;
+    width: min(440px, calc(100% - 32px));
+    max-width: none;
+    padding: 14px 18px;
+    border-color: rgba(255, 52, 45, .9);
+    background: rgba(35, 10, 11, .96);
+    color: #FFF;
+    box-shadow: 0 0 28px rgba(225, 6, 0, .36);
+}
+
+body.live-hud-page .red-flag-banner strong { color: #FF514B; font-size: 13px; }
+body.live-hud-page .red-flag-banner span { color: #FFE5E4; font-size: 11px; letter-spacing: .04em; }
 
 body.live-hud-page #mapa-pista {
     width: 100%;
@@ -1946,6 +2026,29 @@ body.live-hud-page #mapa-pista {
 }
 
 body.live-hud-page #mapa-pista svg { width: 96%; height: 94%; }
+body.live-hud-page #svg-circuito [data-flag-state="yellow"] {
+    stroke: #FFE600 !important;
+    filter: drop-shadow(0 0 7px rgba(255, 230, 0, .9));
+    animation: circuit-segment-pulse .9s ease-in-out infinite;
+}
+
+body.live-hud-page #svg-circuito [data-flag-state="red"] {
+    stroke: #FF302A !important;
+    filter: drop-shadow(0 0 8px rgba(255, 48, 42, .95));
+    animation: circuit-segment-pulse .9s ease-in-out infinite;
+}
+
+body.live-hud-page .sector-flag-marker { filter: drop-shadow(0 0 5px rgba(255, 230, 0, .85)); }
+body.live-hud-page .sector-flag-marker circle { fill: #27220A; stroke: #FFE600; stroke-width: 1.5; }
+body.live-hud-page .sector-flag-marker path { fill: #FFE600; stroke: #FFE600; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+body.live-hud-page .safety-car-marker { filter: drop-shadow(0 0 8px rgba(255, 128, 0, .9)); }
+body.live-hud-page .safety-car-marker circle { fill: #FF8000; stroke: #FFF; stroke-width: 2; }
+body.live-hud-page .safety-car-marker text { fill: #FFF; font: 900 10px "Inter", sans-serif; text-anchor: middle; dominant-baseline: central; }
+
+@keyframes circuit-segment-pulse {
+    50% { opacity: .48; }
+}
+
 body.live-hud-page .controlos-mapa { top: 13px; right: 13px; gap: 5px; }
 body.live-hud-page .controlos-mapa button {
     width: 38px;
@@ -2204,24 +2307,26 @@ body.live-hud-page .live-timing-card h3 {
 .live-standings .live-podium-place-3 { color: #CD7F32; text-shadow: 0 0 12px rgba(205, 127, 50, .25); }
 
 .live-tyre-compound { min-width: 26px; border-radius: 0; font-size: 8px; }
+.live-tyre-age { font-size: 8px; }
+.live-standings .live-pits-heading,
+.live-standings .live-pit-stops { min-width: 40px; }
 .live-tyre-soft { background: #E10600; }
 .live-tyre-medium { background: #F5C518; }
 .live-tyre-hard { background: #F1F4F7; }
 
-.live-control-messages { max-height: 460px; gap: 6px; }
+.live-control-messages { max-height: 460px; gap: 10px; }
 .live-control-messages li {
-    padding: 10px 11px;
-    border-left-width: 2px;
+    padding: 14px 16px;
+    border-left-width: 5px;
     border-radius: 0;
     background: rgba(24, 31, 38, .82);
     font-family: "Inter", sans-serif;
-    font-size: 10px;
-    line-height: 1.5;
+    font-size: 1.05rem;
+    line-height: 1.45;
 }
 
-.live-control-messages li small { color: #81909B; font-size: 8px; letter-spacing: .04em; }
-.live-control-messages li.live-flag-yellow { border-left-color: #F5C518; }
-.live-control-messages li.live-flag-green { border-left-color: #00D27F; }
+.live-control-time { font-family: "Inter", sans-serif; font-size: .95rem; }
+.live-control-category { font-family: "Inter", sans-serif; font-size: .8rem; }
 
 body.live-hud-page .team-radio-section {
     margin: 0;

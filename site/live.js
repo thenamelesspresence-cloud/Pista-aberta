@@ -67,6 +67,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const mapaPista = document.getElementById("mapa-pista");
   const mapaBox = document.getElementById("mapa-box");
   const infoCurvas = document.getElementById("info-curvas");
+  const mapEventBanner = document.getElementById("map-event-banner");
+  const redFlagBanner = document.getElementById("red-flag-banner");
+  const redFlagResume = document.getElementById("red-flag-resume");
   const trackStatusBanner = document.getElementById("track-status-banner");
   const trackStatusTitle = document.getElementById("track-status-title");
   const trackStatusLocalized = document.getElementById("track-status-localized");
@@ -111,8 +114,9 @@ document.addEventListener("DOMContentLoaded", function () {
   let selectedTrackerDrivers = new Set();
   let trackerSource = null;
   let trackerWorkerPositions = {};
-  let trackerReplayStartedAt = 0;
-  let trackerAnimationFrame = null;
+  let raceControlState = "green";
+  let sectorFlagStates = {};
+  let redFlagResumeTime = null;
   let pontosCircuitoSvg = [];
   let radioItems = [];
   let radioWorkerDrivers = {};
@@ -166,7 +170,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const linhaVazia = document.createElement("tr");
       const celula = document.createElement("td");
       celula.className = "live-empty";
-      celula.colSpan = 6;
+      celula.colSpan = 7;
       celula.textContent = "A aguardar a classificação da última sessão disponível.";
       linhaVazia.appendChild(celula);
       liveStandingsBody.appendChild(linhaVazia);
@@ -197,11 +201,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const composto = obterComposto(piloto.compound);
       const pneuCell = document.createElement("td");
+      pneuCell.className = "live-tyre-cell";
+      const infoPneu = document.createElement("span");
+      infoPneu.className = "live-tyre-info";
       const badgePneu = document.createElement("span");
       badgePneu.className = `live-tyre-compound${composto.classe ? ` live-tyre-${composto.classe}` : ""}`;
       badgePneu.textContent = composto.label;
-      pneuCell.appendChild(badgePneu);
+      infoPneu.appendChild(badgePneu);
+      if (piloto.tyreAge != null && Number.isFinite(Number(piloto.tyreAge))) {
+        const idadePneu = document.createElement("span");
+        idadePneu.className = "live-tyre-age";
+        idadePneu.textContent = `${piloto.tyreAge}V`;
+        infoPneu.appendChild(idadePneu);
+      }
+      pneuCell.appendChild(infoPneu);
       tr.appendChild(pneuCell);
+      adicionarCelula(tr, piloto.pitStops ?? "-", "live-pit-stops");
       adicionarCelula(tr, piloto.gap, "live-gap");
       liveStandingsBody.appendChild(tr);
     });
@@ -211,40 +226,182 @@ document.addEventListener("DOMContentLoaded", function () {
     const bandeira = String(mensagem.Flag || mensagem.flag || "").toUpperCase();
     const texto = String(mensagem.Message || mensagem.message || "").toUpperCase();
     const categoria = String(mensagem.Category || mensagem.category || "").toUpperCase();
-    const conteudo = `${bandeira} ${categoria} ${texto}`;
+    const conteudo = `${bandeira} ${categoria} ${texto}`.replace(/[_-]+/g, " ");
     const estaALimpar = /\b(CLEAR|GREEN|ENDING|ENDED|WITHDRAWN|CANCELLED|CANCELED|IN THIS LAP|RESUMED)\b/.test(conteudo);
 
     if (/(^|[^A-Z])RED(?:\s+FLAG)?($|[^A-Z])/.test(bandeira) || /\bRED\s+FLAG\b|\bSESSION SUSPENDED\b/.test(`${categoria} ${texto}`)) return "red";
-    if (/VSC|VIRTUAL SAFETY CAR|SAFETY ?CAR|SAFETYCAR/.test(conteudo)) return estaALimpar ? "green" : "orange";
+    if (/VSC|VIRTUAL SAFETY CAR/.test(conteudo)) return estaALimpar ? "green" : "vsc";
+    if (/SAFETY ?CAR|SAFETYCAR|(^|\W)SC($|\W)/.test(conteudo)) return estaALimpar ? "green" : "sc";
     if (/DOUBLE YELLOW|YELLOW FLAG/.test(conteudo) || bandeira.includes("YELLOW")) return estaALimpar ? "green" : "yellow";
     if (/GREEN|CHEQUERED|CHECKERED/.test(bandeira) || /TRACK CLEAR|ALL CLEAR|GREEN FLAG|CHEQUERED FLAG|CHECKERED FLAG/.test(conteudo) || estaALimpar) return "green";
     return null;
   }
 
-  function atualizarHUDPista(mensagens, fonte) {
-    const estadoAtual = mensagens.map(inferirEstadoPista).find(Boolean) || "green";
+  function obterEstadoSetores(mensagens) {
+    const estados = {};
+    mensagens.forEach(mensagem => {
+      const setorTexto = `${mensagem.Sector ?? mensagem.sector ?? ""} ${mensagem.Scope ?? mensagem.scope ?? ""}`.toUpperCase();
+      const correspondencia = setorTexto.match(/(?:SECTOR|SETOR|S)\s*([123])\b/);
+      const campoSetor = String(mensagem.Sector ?? mensagem.sector ?? "").trim();
+      const setorNumero = correspondencia ? correspondencia[1] : /^[123]$/.test(campoSetor) ? campoSetor : null;
+      const estado = inferirEstadoPista(mensagem);
+      if (!setorNumero) {
+        const texto = String(mensagem.Message || mensagem.message || "").toUpperCase();
+        const bandeira = String(mensagem.Flag || mensagem.flag || "").toUpperCase();
+        if (estado === "green" && (/TRACK CLEAR|ALL CLEAR|GREEN FLAG/.test(texto) || bandeira.includes("GREEN"))) {
+          ["1", "2", "3"].forEach(numero => {
+            if (!estados[numero]) estados[numero] = "green";
+          });
+        }
+        return;
+      }
+      if (estados[setorNumero]) return;
+      if (estado === "yellow") estados[setorNumero] = "yellow";
+      else if (estado === "green") estados[setorNumero] = "green";
+    });
+    return estados;
+  }
+
+  function atualizarRedFlagResume() {
+    if (!redFlagResume) return;
+    if (redFlagResumeTime == null || redFlagResumeTime === "") {
+      redFlagResume.textContent = "A aguardar direção de corrida";
+      return;
+    }
+
+    const valorTimestamp = typeof redFlagResumeTime === "string" && /^\d{10,13}$/.test(redFlagResumeTime)
+      ? Number(redFlagResumeTime)
+      : redFlagResumeTime;
+    let timestamp = typeof valorTimestamp === "number"
+      ? (valorTimestamp < 1e12 ? valorTimestamp * 1000 : valorTimestamp)
+      : Date.parse(valorTimestamp);
+    if (!Number.isFinite(timestamp) && typeof redFlagResumeTime === "string") {
+      const horaEstimada = redFlagResumeTime.match(/^(\d{1,2}):(\d{2})$/);
+      if (horaEstimada) {
+        const agora = new Date();
+        agora.setHours(Number(horaEstimada[1]), Number(horaEstimada[2]), 0, 0);
+        timestamp = agora.getTime();
+      }
+    }
+    if (Number.isFinite(timestamp)) {
+      const segundos = Math.max(0, Math.ceil((timestamp - Date.now()) / 1000));
+      const minutos = Math.floor(segundos / 60);
+      const restoSegundos = segundos % 60;
+      redFlagResume.textContent = segundos
+        ? `Volta em ${String(minutos).padStart(2, "0")}:${String(restoSegundos).padStart(2, "0")}`
+        : "Reinício iminente";
+      return;
+    }
+    redFlagResume.textContent = `Reinício previsto às ${String(redFlagResumeTime)}`;
+  }
+
+  function atualizarHUDPista(mensagens, fonte, estimatedResumeTime) {
+    raceControlState = mensagens.map(inferirEstadoPista).find(Boolean) || "green";
+    sectorFlagStates = obterEstadoSetores(mensagens);
+    redFlagResumeTime = estimatedResumeTime ?? null;
     const rotulos = {
       green: ["TRACK CLEAR", "PISTA LIVRE"],
       yellow: ["YELLOW FLAG", "BANDEIRA AMARELA"],
-      orange: ["VSC / SAFETY CAR DEPLOYED", "VSC / SAFETY CAR EM PISTA"],
+      sc: ["SAFETY CAR", "SAFETY CAR EM PISTA"],
+      vsc: ["VIRTUAL SAFETY CAR", "VIRTUAL SAFETY CAR EM PISTA"],
       red: ["RED FLAG — SESSION SUSPENDED", "BANDEIRA VERMELHA · SESSÃO SUSPENSA"]
     };
-    const [titulo, localizado] = rotulos[estadoAtual];
-    trackStatusBanner.dataset.status = estadoAtual;
+    const [titulo, localizado] = rotulos[raceControlState];
+    trackStatusBanner.dataset.status = raceControlState === "sc" || raceControlState === "vsc" ? "orange" : raceControlState;
     trackStatusTitle.textContent = titulo;
     trackStatusLocalized.textContent = localizado;
     trackStatusSource.textContent = `RACE CONTROL · ${fonte}`;
-    mapaBox.dataset.trackStatus = estadoAtual;
+    mapaBox.dataset.trackStatus = raceControlState;
+    mapEventBanner.hidden = raceControlState !== "sc" && raceControlState !== "vsc";
+    mapEventBanner.dataset.status = raceControlState;
+    mapEventBanner.textContent = raceControlState === "sc" ? "SAFETY CAR" : "VIRTUAL SAFETY CAR";
+    redFlagBanner.hidden = raceControlState !== "red";
+    atualizarRedFlagResume();
+    atualizarVisualizacaoTraçado();
   }
 
-  function renderizarMensagensLive(feed, fonte = "RACE CONTROL") {
+  function atualizarVisualizacaoTraçado() {
+    const svg = document.getElementById("svg-circuito");
+    if (!svg) return;
+
+    ["1", "2", "3"].forEach(numero => {
+      const segmento = svg.querySelector(`#sector-s${numero}`);
+      if (!segmento) return;
+      const estado = raceControlState === "red" ? "red" : sectorFlagStates[numero] || "normal";
+      segmento.dataset.flagState = estado;
+    });
+
+    const grupoBandeiras = svg.querySelector("#sector-flags");
+    if (grupoBandeiras) {
+      grupoBandeiras.replaceChildren();
+      if (raceControlState !== "red") {
+        ["1", "2", "3"].forEach(numero => {
+          if (sectorFlagStates[numero] !== "yellow") return;
+          const segmento = svg.querySelector(`#sector-s${numero}`);
+          if (!segmento) return;
+          const ponto = segmento.getPointAtLength(segmento.getTotalLength() / 2);
+          const ns = "http://www.w3.org/2000/svg";
+          const badge = document.createElementNS(ns, "g");
+          badge.classList.add("sector-flag-marker");
+          badge.setAttribute("transform", `translate(${ponto.x.toFixed(1)} ${ponto.y.toFixed(1)})`);
+          badge.setAttribute("aria-label", `Bandeira amarela no setor S${numero}`);
+          const fundo = document.createElementNS(ns, "circle");
+          fundo.setAttribute("r", "12");
+          const haste = document.createElementNS(ns, "path");
+          haste.setAttribute("d", "M-3 7V-7M-2 -7L6 -4L-2 -1Z");
+          badge.append(fundo, haste);
+          grupoBandeiras.appendChild(badge);
+        });
+      }
+    }
+
+    atualizarMarcadorSafetyCar();
+  }
+
+  function atualizarMarcadorSafetyCar() {
+    const grupoSafetyCar = document.querySelector("#svg-circuito #safety-car-marker");
+    if (!grupoSafetyCar) return;
+    grupoSafetyCar.replaceChildren();
+    if (raceControlState !== "sc" || trackerSource !== "live") return;
+
+    const posicoes = projetarPosicoesWorker();
+    let ponto = posicoes.get("__safety_car__");
+    if (!ponto) {
+      const lider = trackerDrivers.find(piloto => Number(piloto.position) === 1);
+      const posicaoLider = lider && posicoes.get(String(lider.number));
+      if (!posicaoLider || !pontosCircuitoSvg.length) return;
+      const indiceMaisProximo = pontosCircuitoSvg.reduce((melhorIndice, candidato, indice) => {
+        const melhor = pontosCircuitoSvg[melhorIndice];
+        const distanciaCandidata = (candidato[0] - posicaoLider.x) ** 2 + (candidato[1] - posicaoLider.y) ** 2;
+        const distanciaMelhor = (melhor[0] - posicaoLider.x) ** 2 + (melhor[1] - posicaoLider.y) ** 2;
+        return distanciaCandidata < distanciaMelhor ? indice : melhorIndice;
+      }, 0);
+      ponto = obterPontoTrajeto((indiceMaisProximo + 6) / pontosCircuitoSvg.length);
+    }
+    if (!ponto) return;
+
+    const ns = "http://www.w3.org/2000/svg";
+    const badge = document.createElementNS(ns, "g");
+    badge.classList.add("safety-car-marker");
+    badge.setAttribute("transform", `translate(${ponto.x.toFixed(1)} ${ponto.y.toFixed(1)})`);
+    const fundo = document.createElementNS(ns, "circle");
+    fundo.setAttribute("r", "15");
+    const texto = document.createElementNS(ns, "text");
+    texto.textContent = "SC";
+    const titulo = document.createElementNS(ns, "title");
+    titulo.textContent = "Safety Car";
+    badge.append(fundo, texto, titulo);
+    grupoSafetyCar.appendChild(badge);
+  }
+
+  function renderizarMensagensLive(feed, fonte = "RACE CONTROL", estimatedResumeTime = null) {
     const mensagens = Array.isArray(feed)
       ? [...feed]
         .sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
         .slice(-15)
         .reverse()
       : [];
-    atualizarHUDPista(mensagens, fonte);
+    atualizarHUDPista(mensagens, fonte, estimatedResumeTime);
     liveControlMessages.replaceChildren();
 
     if (!mensagens.length) {
@@ -256,23 +413,55 @@ document.addEventListener("DOMContentLoaded", function () {
 
     mensagens.forEach(mensagem => {
       const item = document.createElement("li");
-      const detalhe = document.createElement("small");
       const hora = mensagem.Utc || mensagem.Time || mensagem.Date || mensagem.date;
       const dataValida = hora ? new Date(hora) : null;
       const horaFormatada = dataValida && !Number.isNaN(dataValida.getTime())
         ? dataValida.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })
-        : "";
+        : "--:--";
       const bandeira = mensagem.Flag || mensagem.flag || "";
       const categoria = mensagem.Category || mensagem.category || "";
-      detalhe.textContent = [horaFormatada, bandeira, categoria].filter(Boolean).join(" · ") || "Direção de Prova";
+      const conteudoEvento = `${bandeira} ${categoria} ${mensagem.Message || mensagem.message || ""}`.toUpperCase();
+      const bandeiraNormalizada = String(bandeira).toUpperCase().replace(/[_-]+/g, " ");
+      const cabecalho = document.createElement("div");
+      cabecalho.className = "live-control-header";
+      const horaElemento = document.createElement("time");
+      horaElemento.className = "live-control-time";
+      horaElemento.textContent = horaFormatada;
+      if (dataValida && !Number.isNaN(dataValida.getTime())) horaElemento.dateTime = dataValida.toISOString();
+      const etiquetaEvento = document.createElement("span");
+      etiquetaEvento.className = "live-control-category";
+      const bandeiraEtiqueta = String(bandeira).replace(/[_-]+/g, " ").trim();
+      etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Other";
+      cabecalho.append(horaElemento, etiquetaEvento);
+
+      if (/(^|\W)RED(?:\s+FLAG)?($|\W)/.test(bandeiraNormalizada)
+        || /\bRED\s+FLAG\b|\bCHEQUERED(?: FLAG)?\b|\bCHECKERED(?: FLAG)?\b|\bSESSION SUSPENDED\b|\bSESSION ENDED\b|\bSESSION FINISHED\b|\bEND OF SESSION\b/.test(conteudoEvento)) {
+        item.classList.add("live-flag-red");
+      } else if (/GREEN/.test(conteudoEvento)) {
+        item.classList.add("live-flag-green");
+      } else if (/BLUE/.test(conteudoEvento)) {
+        item.classList.add("live-flag-blue");
+      } else if (/YELLOW|INVESTIGATION|WARNING|SAFETY CAR|\bVSC\b|SLOW ZONE|INCIDENT/.test(conteudoEvento)) {
+        item.classList.add("live-flag-yellow");
+      } else {
+        item.classList.add("live-flag-neutral");
+      }
+
       const texto = document.createElement("span");
-      texto.textContent = mensagem.Message || mensagem.message || "Mensagem sem descrição.";
-      const bandeiraNormalizada = String(bandeira).toUpperCase();
-      if (bandeiraNormalizada.includes("RED")) item.classList.add("live-flag-red");
-      else if (bandeiraNormalizada.includes("GREEN")) item.classList.add("live-flag-green");
-      else if (bandeiraNormalizada.includes("BLUE")) item.classList.add("live-flag-blue");
-      else if (bandeiraNormalizada.includes("YELLOW")) item.classList.add("live-flag-yellow");
-      item.append(detalhe, texto);
+      texto.className = "live-control-message-text";
+      const textoMensagem = String(mensagem.Message || mensagem.message || "Mensagem sem descrição.");
+      const siglasPilotos = new Set(trackerDrivers.map(piloto => String(piloto.code || "").toUpperCase()));
+      textoMensagem.split(/(\b[A-Za-z]{3}\b)/g).forEach(parte => {
+        if (siglasPilotos.has(parte.toUpperCase())) {
+          const sigla = document.createElement("strong");
+          sigla.className = "live-control-driver";
+          sigla.textContent = parte;
+          texto.appendChild(sigla);
+        } else {
+          texto.appendChild(document.createTextNode(parte));
+        }
+      });
+      item.append(cabecalho, texto);
       liveControlMessages.appendChild(item);
     });
   }
@@ -281,11 +470,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const linhas = obterLinhasTiming(payload);
     const drivers = payload?.drivers?.Drivers || payload?.drivers || {};
     if (!Object.keys(linhas).length || !Object.keys(drivers).length) return null;
+    const stints = normalizarStintsPorPiloto(payload?.openF1?.stints);
+    const voltas = ultimosPorPiloto(payload?.openF1?.laps);
 
     return Object.entries(linhas)
       .map(([numero, dados]) => {
         const piloto = drivers[numero] || {};
-        const stint = obterStintsTiming(payload, numero);
+        const stintTiming = obterStintsTiming(payload, numero);
+        const stint = stints.get(String(numero));
+        const voltaAtual = voltas.get(String(numero))?.lap_number
+          ?? valorFeed(dados.NumberOfLaps ?? dados.CurrentLap ?? dados.LapNumber);
+        const dadosPneu = calcularDadosPneu(stint, voltaAtual);
         const posicao = dados.ShowPosition || dados.Position;
         const intervalo = valorFeed(dados.IntervalToPositionAhead);
         const gap = intervalo || valorFeed(dados.GapToLeader) || (String(posicao) === "1" ? "Líder" : "—");
@@ -296,7 +491,9 @@ document.addEventListener("DOMContentLoaded", function () {
           teamColor: piloto.TeamColour || piloto.teamColour || "",
           code: piloto.Tla || piloto.tla || "",
           name: piloto.FullName || piloto.fullName || piloto.RacingNumber || numero,
-          compound: stint?.Compound || stint?.compound || "",
+          compound: stint?.compound || stintTiming?.Compound || stintTiming?.compound || "",
+          tyreAge: dadosPneu.tyreAge,
+          pitStops: dadosPneu.pitStops,
           gap
         };
       })
@@ -315,14 +512,43 @@ document.addEventListener("DOMContentLoaded", function () {
     return porPiloto;
   }
 
-  function normalizarOpenF1Classificacao(dados) {
-    const pilotos = new Map((dados.drivers || []).map(piloto => [String(piloto.driver_number), piloto]));
+  function normalizarStintsPorPiloto(registos) {
     const stints = new Map();
-    (dados.stints || []).forEach(stint => {
+    (Array.isArray(registos) ? registos : []).forEach(stint => {
+      if (stint?.driver_number == null) return;
       const chave = String(stint.driver_number);
       const atual = stints.get(chave);
-      if (!atual || Number(stint.stint_number) >= Number(atual.stint_number)) stints.set(chave, stint);
+      const numeroStint = Number(stint.stint_number);
+      const numeroAtual = Number(atual?.stint_number);
+      if (!atual || !Number.isFinite(numeroAtual) || (Number.isFinite(numeroStint) && numeroStint >= numeroAtual)) {
+        stints.set(chave, stint);
+      }
     });
+    return stints;
+  }
+
+  function calcularDadosPneu(stint, voltaAtual) {
+    if (!stint) return { tyreAge: null, pitStops: null };
+    const numeroStint = numeroDisponivel(stint.stint_number);
+    const pitStops = numeroStint == null ? null : Math.max(0, numeroStint - 1);
+    const volta = numeroDisponivel(voltaAtual);
+    const voltaInicio = numeroDisponivel(stint.lap_start);
+    const idadeInicial = numeroDisponivel(stint.tyre_age_at_start) ?? 0;
+    const tyreAge = volta != null && voltaInicio != null
+      ? Math.max(0, (volta - voltaInicio) + idadeInicial)
+      : null;
+    return { tyreAge, pitStops };
+  }
+
+  function numeroDisponivel(valor) {
+    if (valor == null || valor === "") return null;
+    const numero = Number(valor);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function normalizarOpenF1Classificacao(dados) {
+    const pilotos = new Map((dados.drivers || []).map(piloto => [String(piloto.driver_number), piloto]));
+    const stints = normalizarStintsPorPiloto(dados.stints);
     const posicoes = ultimosPorPiloto(dados.positions);
     const voltas = ultimosPorPiloto(dados.laps);
     const numeros = new Set([...posicoes.keys(), ...pilotos.keys()]);
@@ -331,7 +557,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const piloto = pilotos.get(numero) || {};
       const posicao = posicoes.get(numero) || {};
       const volta = voltas.get(numero) || {};
-      const stint = stints.get(numero) || {};
+      const stint = stints.get(numero);
+      const dadosPneu = calcularDadosPneu(stint, volta.lap_number);
       const duracaoVolta = Number(volta.lap_duration);
       const tempoVolta = Number.isFinite(duracaoVolta) && duracaoVolta > 0
         ? `${Math.floor(duracaoVolta / 60)}:${(duracaoVolta % 60).toFixed(3).padStart(6, "0")}`
@@ -343,7 +570,9 @@ document.addEventListener("DOMContentLoaded", function () {
         teamColor: piloto.team_colour || "",
         code: piloto.name_acronym || "",
         name: piloto.full_name || piloto.broadcast_name || `Piloto ${numero}`,
-        compound: stint.compound || "",
+        compound: stint?.compound || "",
+        tyreAge: dadosPneu.tyreAge,
+        pitStops: dadosPneu.pitStops,
         gap: tempoVolta,
         lapNumber: Number(volta.lap_number) || 0,
         lapDuration: duracaoVolta
@@ -405,9 +634,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (classificacaoLive?.length) {
         renderizarClassificacao(classificacaoLive);
-        atualizarDadosRastreador("live", classificacaoLive, payload.position || {});
+        const posicoesWorker = { ...(payload.position || {}) };
+        const safetyCarPosition = payload.safetyCarPosition?.Position || payload.safetyCarPosition
+          || payload.safety_car_position?.Position || payload.safety_car_position;
+        if (safetyCarPosition && Number.isFinite(Number(safetyCarPosition.X ?? safetyCarPosition.x))
+          && Number.isFinite(Number(safetyCarPosition.Y ?? safetyCarPosition.y))) {
+          posicoesWorker.__safety_car__ = {
+            X: Number(safetyCarPosition.X ?? safetyCarPosition.x),
+            Y: Number(safetyCarPosition.Y ?? safetyCarPosition.y)
+          };
+        }
+        atualizarDadosRastreador("live", classificacaoLive, posicoesWorker);
         const mensagens = payload.messages?.Messages || payload.messages?.messages || payload.messages;
-        renderizarMensagensLive(mensagens, "WORKER");
+        renderizarMensagensLive(mensagens, "WORKER", payload.estimatedResumeTime ?? payload.estimated_resume_time);
         if (!radioWorker.length) {
           await atualizarConsolaRadio("worker", [], driversWorker);
         }
@@ -423,12 +662,12 @@ document.addEventListener("DOMContentLoaded", function () {
       if (fallbackTemDados) {
         const classificacaoFallback = normalizarOpenF1Classificacao(fallback);
         renderizarClassificacao(classificacaoFallback);
-        atualizarDadosRastreador("replay", classificacaoFallback);
+        atualizarDadosRastreador("fallback", classificacaoFallback);
         renderizarMensagensLive(fallback.messages, "OPENF1");
         atualizarEstadoLiveTiming("fallback", `Dados OpenF1 · verificação às ${hora}`);
       } else {
         renderizarClassificacao([]);
-        atualizarDadosRastreador("replay", []);
+        atualizarDadosRastreador("fallback", []);
         renderizarMensagensLive([], "OPENF1");
         atualizarEstadoLiveTiming("unavailable", "A aguardar dados OpenF1 · nova tentativa em 15 s");
       }
@@ -459,9 +698,16 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!trackerDrivers.length) {
       driverTrackerStatus.textContent = "À espera de posições dos pilotos.";
     } else if (trackerSource === "live") {
-      driverTrackerStatus.textContent = `${selecionados} piloto(s) selecionado(s) · coordenadas do Worker em direto`;
+      const comPosicaoAtiva = obterPilotosSelecionados().filter(piloto => {
+        const posicao = trackerWorkerPositions[String(piloto.number)];
+        return posicao && Number.isFinite(Number(posicao.X)) && Number.isFinite(Number(posicao.Y))
+          && (Number(posicao.X) !== 0 || Number(posicao.Y) !== 0) && posicaoAtivaEmPista(posicao);
+      }).length;
+      driverTrackerStatus.textContent = comPosicaoAtiva
+        ? `${comPosicaoAtiva} piloto(s) selecionado(s) · coordenadas do Worker em direto`
+        : "À espera de posições ativas em pista.";
     } else {
-      driverTrackerStatus.textContent = `${selecionados} piloto(s) selecionado(s) · replay simulado com voltas OpenF1`;
+      driverTrackerStatus.textContent = "Marcadores ocultos · sem posições em direto";
     }
   }
 
@@ -495,18 +741,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function atualizarDadosRastreador(origem, pilotos, posicoes = {}) {
-    const origemAlterada = trackerSource !== origem;
-    if (origemAlterada && trackerAnimationFrame != null) {
-      cancelAnimationFrame(trackerAnimationFrame);
-      trackerAnimationFrame = null;
-    }
-    if (origemAlterada && origem === "replay") trackerReplayStartedAt = performance.now();
     trackerSource = origem;
     trackerDrivers = Array.isArray(pilotos) ? pilotos : [];
     trackerWorkerPositions = posicoes && typeof posicoes === "object" ? posicoes : {};
     renderizarControlosRastreador();
     renderizarMarcadoresRastreador();
-    if (origem === "replay") iniciarAnimacaoRastreador();
   }
 
   function obterBoundsRota() {
@@ -525,8 +764,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const bounds = obterBoundsRota();
     if (!bounds) return new Map();
     const posicoes = Object.entries(trackerWorkerPositions)
-      .map(([numero, posicao]) => [String(numero), Number(posicao?.X), Number(posicao?.Y)])
-      .filter(([, x, y]) => Number.isFinite(x) && Number.isFinite(y));
+      .map(([numero, posicao]) => [String(numero), Number(posicao?.X), Number(posicao?.Y), posicao])
+      .filter(([, x, y, posicao]) => Number.isFinite(x) && Number.isFinite(y)
+        && (x !== 0 || y !== 0) && posicaoAtivaEmPista(posicao));
     if (!posicoes.length) return new Map();
 
     const minX = Math.min(...posicoes.map(([, x]) => x));
@@ -542,6 +782,21 @@ document.addEventListener("DOMContentLoaded", function () {
         y: bounds.maxY - ((y - minY) / (maxY - minY || 1)) * altura
       }
     ]));
+  }
+
+  function posicaoAtivaEmPista(posicao) {
+    const emPista = posicao?.isOnTrack ?? posicao?.IsOnTrack;
+    const temPosicaoLive = posicao?.hasLivePosition ?? posicao?.HasLivePosition;
+    const nasBoxes = posicao?.inPit ?? posicao?.InPit ?? posicao?.isInPit ?? posicao?.IsInPit
+      ?? posicao?.isPitLane ?? posicao?.IsPitLane ?? posicao?.inPitLane ?? posicao?.InPitLane
+      ?? posicao?.pitLane ?? posicao?.PitLane ?? posicao?.pitStatus ?? posicao?.PitStatus;
+    const booleano = valor => ["true", "1", "yes", "on", "ontrack", "on track", "active"]
+      .includes(String(valor).toLowerCase().replace(/[_-]+/g, " "));
+    const estaNasBoxes = ["true", "1", "yes", "pit", "in pit", "pit lane", "boxes", "box"]
+      .includes(String(nasBoxes).toLowerCase().replace(/[_-]+/g, " "));
+    if (emPista != null && !booleano(emPista)) return false;
+    if (temPosicaoLive != null && !booleano(temPosicaoLive)) return false;
+    return nasBoxes == null || !estaNasBoxes;
   }
 
   function criarMarcadorPiloto(svgGroup, piloto) {
@@ -573,27 +828,22 @@ document.addEventListener("DOMContentLoaded", function () {
     };
   }
 
-  function renderizarMarcadoresRastreador(agora = performance.now()) {
+  function renderizarMarcadoresRastreador() {
     const svgGroup = document.querySelector("#svg-circuito #driver-markers");
     if (!svgGroup) return;
-    const selecionados = obterPilotosSelecionados();
-    const posicoesLive = trackerSource === "live" ? projetarPosicoesWorker() : null;
-    const ativos = new Set(selecionados.map(piloto => String(piloto.number)));
+    const selecionados = trackerSource === "live" ? obterPilotosSelecionados() : [];
+    const posicoesLive = trackerSource === "live" ? projetarPosicoesWorker() : new Map();
+    const ativos = new Set(selecionados
+      .filter(piloto => posicoesLive.has(String(piloto.number)))
+      .map(piloto => String(piloto.number)));
 
     [...svgGroup.children].forEach(marcador => {
       if (!ativos.has(marcador.dataset.driverNumber)) marcador.remove();
     });
 
-    selecionados.forEach((piloto, indice) => {
+    selecionados.forEach(piloto => {
       const numero = String(piloto.number);
-      let posicao = posicoesLive?.get(numero);
-      if (trackerSource !== "live" && pontosCircuitoSvg.length) {
-        const duracao = Number(piloto.lapDuration);
-        const duracaoMs = Number.isFinite(duracao) && duracao > 0 ? duracao * 1000 : 92000;
-        const progressoVolta = (agora - trackerReplayStartedAt) / duracaoMs;
-        const fracao = progressoVolta + ((Number(numero) || indice) / Math.max(trackerDrivers.length, 1));
-        posicao = obterPontoTrajeto(fracao);
-      }
+      const posicao = posicoesLive.get(numero);
       let marcador = [...svgGroup.children].find(item => item.dataset.driverNumber === numero);
       if (!posicao) {
         marcador?.remove();
@@ -617,21 +867,7 @@ document.addEventListener("DOMContentLoaded", function () {
         marcador.dataset.title = titulo;
       }
     });
-  }
-
-  function animarRastreador() {
-    if (trackerSource !== "replay") {
-      trackerAnimationFrame = null;
-      return;
-    }
-    renderizarMarcadoresRastreador();
-    trackerAnimationFrame = requestAnimationFrame(animarRastreador);
-  }
-
-  function iniciarAnimacaoRastreador() {
-    if (trackerAnimationFrame == null && trackerDrivers.length && pontosCircuitoSvg.length) {
-      trackerAnimationFrame = requestAnimationFrame(animarRastreador);
-    }
+    atualizarMarcadorSafetyCar();
   }
 
   function configurarRastreador() {
@@ -1421,12 +1657,14 @@ document.addEventListener("DOMContentLoaded", function () {
     mapaPista.innerHTML = `
       <svg id="svg-circuito" viewBox="0 0 ${largura} ${altura}" preserveAspectRatio="xMidYMid meet">
         <path d="${pathBase}" fill="none" stroke="#262E36" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${pathS1}" fill="none" stroke="#E10600" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${pathS2}" fill="none" stroke="#2D9CDB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${pathS3}" fill="none" stroke="#FACC15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="sector-s1" d="${pathS1}" fill="none" stroke="#E10600" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="sector-s2" d="${pathS2}" fill="none" stroke="#2D9CDB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="sector-s3" d="${pathS3}" fill="none" stroke="#FACC15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="${meta[0].toFixed(1)}" cy="${meta[1].toFixed(1)}" r="10" fill="#E10600" stroke="#FFFFFF" stroke-width="3"/>
         ${marcadoresCurvas}
+        <g id="sector-flags"></g>
         <g id="driver-markers"></g>
+        <g id="safety-car-marker"></g>
       </svg>
     `;
 
@@ -1435,8 +1673,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     configurarPanZoom();
     aplicarTransformMapa(false);
+    atualizarVisualizacaoTraçado();
     renderizarMarcadoresRastreador();
-    iniciarAnimacaoRastreador();
   }
 
   async function carregarMapaCircuito(circuito, temporada) {
@@ -1600,5 +1838,6 @@ document.addEventListener("DOMContentLoaded", function () {
   configurarConsolaRadio();
   iniciarLive();
   atualizarLiveTiming();
+  setInterval(atualizarRedFlagResume, 1000);
   setInterval(atualizarLiveTiming, 15000);
 });
