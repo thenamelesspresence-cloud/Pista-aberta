@@ -11,6 +11,9 @@ const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
 const OPENF1_HISTORICAL_CACHE_TTL = 3600;
 const OPENF1_RETRY_DELAY_MS = 600;
 const OPENF1_MAX_RETRIES = 2;
+const OPENF1_LOCATION_CACHE_TTL = 86400;
+const OPENF1_LOCATION_RETRY_DELAY_MS = 1000;
+let openF1LocationQueue = Promise.resolve();
 const OPENF1_PROXY_ENDPOINTS = new Set([
   "sessions",
   "weather",
@@ -205,10 +208,12 @@ function openF1CacheTtl(url) {
     : 10;
 }
 
-async function fetchOpenF1Safe(url) {
-  const cacheTtl = openF1CacheTtl(url);
-  for (let attempt = 0; attempt <= OPENF1_MAX_RETRIES; attempt += 1) {
-    const response = await fetch(url, {
+async function fetchOpenF1Safe(url, options = {}) {
+  const cacheTtl = options.cacheTtl == null ? openF1CacheTtl(url) : options.cacheTtl;
+  const retryDelayMs = options.retryDelayMs == null ? OPENF1_RETRY_DELAY_MS : options.retryDelayMs;
+  const maxRetries = options.maxRetries == null ? OPENF1_MAX_RETRIES : options.maxRetries;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const fetchOptions = {
       headers: { "Accept": "application/json" },
       cf: {
         cacheTtl,
@@ -219,10 +224,18 @@ async function fetchOpenF1Safe(url) {
           "500-599": 0
         }
       }
-    });
-    if (response.status !== 429 || attempt === OPENF1_MAX_RETRIES) return response;
-    await new Promise(resolve => setTimeout(resolve, OPENF1_RETRY_DELAY_MS));
+    };
+    if (options.signal) fetchOptions.signal = options.signal;
+    const response = await fetch(url, fetchOptions);
+    if (response.status !== 429 || attempt === maxRetries) return response;
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs));
   }
+}
+
+function enqueueOpenF1LocationFetch(task) {
+  const queued = openF1LocationQueue.then(task, task);
+  openF1LocationQueue = queued.then(() => undefined, () => undefined);
+  return queued;
 }
 
 async function fetchOpenF1Array(path) {
@@ -351,10 +364,20 @@ async function obterCorridaOpenF1(sessionKey) {
   };
 }
 
-async function proxyOpenF1(url, endpoint) {
-  const upstreamUrl = `${OPENF1_API_ORIGIN}/${endpoint}${url.search}`;
+async function proxyOpenF1(url, endpoint, signal) {
+  const search = url.search
+    .replace(/date%3E(?:%3D)?=/gi, "date>=")
+    .replace(/date%3C(?:%3D)?=/gi, "date<=");
+  const upstreamUrl = `${OPENF1_API_ORIGIN}/${endpoint}${search}`;
   try {
-    const response = await fetchOpenF1Safe(upstreamUrl);
+    const request = () => fetchOpenF1Safe(upstreamUrl, {
+      cacheTtl: endpoint === "location" ? OPENF1_LOCATION_CACHE_TTL : undefined,
+      retryDelayMs: endpoint === "location" ? OPENF1_LOCATION_RETRY_DELAY_MS : undefined,
+      signal
+    });
+    const response = endpoint === "location"
+      ? await enqueueOpenF1LocationFetch(request)
+      : await request();
     const body = await response.text();
     const headers = new Headers(CORS_HEADERS);
     headers.set("Content-Type", response.headers.get("Content-Type") || "application/json; charset=utf-8");
@@ -629,7 +652,7 @@ export default {
         if (!endpoint || !OPENF1_PROXY_ENDPOINTS.has(endpoint)) {
           return respond(JSON.stringify({ ok: false, error: "Endpoint não permitido." }), 404);
         }
-        return await proxyOpenF1(url, endpoint);
+        return await proxyOpenF1(url, endpoint, request.signal);
       }
 
       const session = await loadSessionPath();
