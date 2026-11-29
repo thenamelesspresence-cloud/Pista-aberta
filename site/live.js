@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const URL_METEO = "https://api.open-meteo.com/v1/forecast";
   const URL_MAPAS = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/";
   const URL_OPENF1_BASE = "https://api.openf1.org/v1";
-  const WORKER_URL = 'https://workers.dev';
+  const WORKER_URL = "https://f1-live.thenamelesspresence.workers.dev";
 
   const INFO_CIRCUITOS = {
     bahrain: { curvas: 15, termos: ["sakhir", "bahrain"] },
