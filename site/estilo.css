@@ -1058,7 +1058,7 @@ body.news-page {
 .driver-card:hover,
 .driver-card.is-selected { transform: translateY(-2px); border-color: var(--team-colour); }
 .driver-avatar { position: relative; display: grid; width: 88px; height: 88px; place-items: center; overflow: hidden; border-radius: 50%; background: color-mix(in srgb, var(--team-colour) 24%, #121519); }
-.driver-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.driver-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .driver-avatar.has-photo .driver-initials { display: none; }
 .driver-initials { color: var(--team-colour); font-size: 20px; font-weight: 800; }
 .driver-name { margin-top: 9px; font-size: 12px; font-weight: 700; text-align: center; }
@@ -1557,7 +1557,7 @@ body.news-page {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 15%;
+    object-position: center top;
 }
 
 .team-radio-avatar.has-photo .team-radio-avatar-code { display: none; }

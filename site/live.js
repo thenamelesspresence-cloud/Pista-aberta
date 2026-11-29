@@ -121,11 +121,11 @@ document.addEventListener("DOMContentLoaded", function () {
   const radioDriverProfileFallbacks = {
     "41": {
       code: "LIN",
-      headshot: "https://media.formula1.com/image/upload/c_thumb,w_720,h_720,g_face/q_auto/v1740000001/common/f1/2026/racingbulls/arvlin01/2026racingbullsarvlin01right.webp"
+      headshot: "https://media.formula1.com/image/upload/c_fill,w_720/q_auto/v1740000001/common/f1/2026/racingbulls/arvlin01/2026racingbullsarvlin01right.webp"
     },
     "51": {
       code: "CAM",
-      headshot: "https://media.formula1.com/image/upload/c_thumb,w_720,h_720,g_face/q_auto/v1740000001/common/f1/2026/haas/rafcam01/2026haasrafcam01right.webp"
+      headshot: "https://media.formula1.com/image/upload/c_fill,w_720/q_auto/v1740000001/common/f1/2026/haas/rafcam01/2026haasrafcam01right.webp"
     }
   };
   let radioItems = [];
