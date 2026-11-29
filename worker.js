@@ -7,6 +7,8 @@ const CORS_HEADERS = {
 };
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
+const F1_SIGNALR_ORIGIN = "https://livetiming.formula1.com/signalr";
+const F1_SIGNALR_CONNECTION_DATA = '[{"name":"Streaming"}]';
 const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
 const OPENF1_PROXY_ENDPOINTS = new Set([
   "sessions",
@@ -335,6 +337,185 @@ function normalizarStintsTimingApp(feed) {
   });
 }
 
+function identificarFeedSignalR(nome) {
+  const normalizado = String(nome || "").toLowerCase();
+  if (normalizado === "timingdata") return "timingData";
+  if (normalizado === "timingappdata") return "timingAppData";
+  if (normalizado === "driverlist") return "drivers";
+  if (normalizado === "trackstatus") return "trackStatus";
+  if (normalizado === "racecontrolmessages") return "messages";
+  if (normalizado === "weatherdata") return "weather";
+  if (normalizado === "position") return "position";
+  if (normalizado === "position.z") return "positionZ";
+  if (normalizado === "sessioninfo") return "sessionInfo";
+  return null;
+}
+
+function recolherFeedsSignalR(valor, feeds) {
+  if (!valor || typeof valor !== "object") return;
+  if (Array.isArray(valor)) {
+    for (let index = 0; index < valor.length; index++) {
+      const feed = identificarFeedSignalR(valor[index]);
+      if (feed && index + 1 < valor.length) {
+        feeds[feed] = mergeObjects(feeds[feed], valor[index + 1]);
+        index++;
+      } else {
+        recolherFeedsSignalR(valor[index], feeds);
+      }
+    }
+    return;
+  }
+
+  for (const [nome, conteudo] of Object.entries(valor)) {
+    const feed = identificarFeedSignalR(nome);
+    if (feed) feeds[feed] = mergeObjects(feeds[feed], conteudo);
+    if (nome.toLowerCase() === "position" && typeof conteudo?.z === "string") {
+      feeds.positionZ = conteudo.z;
+    }
+    recolherFeedsSignalR(conteudo, feeds);
+  }
+}
+
+async function fetchF1SignalRLive() {
+  const negotiateUrl = new URL(`${F1_SIGNALR_ORIGIN}/negotiate`);
+  negotiateUrl.searchParams.set("connectionData", F1_SIGNALR_CONNECTION_DATA);
+  negotiateUrl.searchParams.set("clientProtocol", "1.5");
+
+  const negotiateResponse = await fetch(negotiateUrl, {
+    headers: {
+      "Accept": "application/json",
+      "Origin": "https://www.formula1.com",
+      "Referer": "https://www.formula1.com/",
+      "User-Agent": "BestHTTP"
+    },
+    cache: "no-store",
+    cf: { cacheTtl: 0, cacheEverything: false }
+  });
+  if (!negotiateResponse.ok) {
+    throw new Error(`SignalR negotiate respondeu com HTTP ${negotiateResponse.status}.`);
+  }
+
+  const negotiate = await negotiateResponse.json();
+  const connectionToken = negotiate.ConnectionToken || negotiate.connectionToken;
+  if (typeof connectionToken !== "string" || !connectionToken) {
+    throw new Error("SignalR negotiate não devolveu ConnectionToken.");
+  }
+
+  const cookies = typeof negotiateResponse.headers.getSetCookie === "function"
+    ? negotiateResponse.headers.getSetCookie()
+    : [negotiateResponse.headers.get("set-cookie") || ""];
+  const cookie = cookies
+    .map(value => value.split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
+  const connectUrl = new URL(`${F1_SIGNALR_ORIGIN}/connect`);
+  connectUrl.searchParams.set("transport", "webSockets");
+  connectUrl.searchParams.set("clientProtocol", "1.5");
+  connectUrl.searchParams.set("connectionToken", connectionToken);
+  connectUrl.searchParams.set("connectionData", F1_SIGNALR_CONNECTION_DATA);
+
+  const headers = {
+    "Upgrade": "websocket",
+    "User-Agent": "BestHTTP",
+    "Accept-Encoding": "gzip,identity",
+    "Origin": "https://www.formula1.com",
+    "Referer": "https://www.formula1.com/"
+  };
+  if (cookie) headers.Cookie = cookie;
+
+  const connectResponse = await fetch(connectUrl, {
+    headers,
+    cache: "no-store",
+    cf: { cacheTtl: 0, cacheEverything: false }
+  });
+  const ws = connectResponse.webSocket;
+  if (!ws) {
+    throw new Error(`SignalR connect não abriu WebSocket (HTTP ${connectResponse.status}).`);
+  }
+
+  const feeds = {};
+  let timeoutId;
+  ws.accept();
+  let finishSnapshot;
+  const snapshot = new Promise(resolve => {
+    finishSnapshot = resolve;
+    timeoutId = setTimeout(resolve, 1200);
+    ws.addEventListener("message", event => {
+      const texto = typeof event.data === "string"
+        ? event.data
+        : event.data instanceof ArrayBuffer
+          ? new TextDecoder().decode(event.data)
+          : "";
+      for (const frame of texto.split("\x1e")) {
+        if (!frame.trim()) continue;
+        try {
+          const packet = JSON.parse(frame);
+          recolherFeedsSignalR(packet, feeds);
+          if (packet && Object.prototype.hasOwnProperty.call(packet, "R")) finishSnapshot();
+        } catch (error) {
+          console.warn("Não foi possível interpretar uma mensagem SignalR da F1.", error);
+        }
+      }
+    });
+    ws.addEventListener("error", resolve, { once: true });
+    ws.addEventListener("close", resolve, { once: true });
+  });
+
+  try {
+    ws.send(`${JSON.stringify({
+      H: "Streaming",
+      M: "Subscribe",
+      A: [[
+        "Heartbeat", "Position.z", "TimingData", "TimingAppData", "WeatherData",
+        "TrackStatus", "DriverList", "RaceControlMessages", "SessionInfo", "LapCount"
+      ]],
+      I: 1
+    })}\x1e`);
+    await snapshot;
+  } finally {
+    clearTimeout(timeoutId);
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      ws.close(1000, "Snapshot recebido");
+    }
+  }
+
+  let position = feeds.position;
+  if (typeof feeds.positionZ === "string" && feeds.positionZ) {
+    try {
+      position = parseFeed(await decompressFeed(feeds.positionZ));
+    } catch (error) {
+      console.warn("Não foi possível descomprimir Position.z do SignalR.", error);
+    }
+  }
+
+  if (!Object.keys(feeds).length) return null;
+  const sessionInfo = feeds.sessionInfo || {};
+  return {
+    ok: true,
+    source: "f1-live",
+    active: true,
+    sessionInfo: {
+      status: "active",
+      name: sessionInfo.Name || sessionInfo.name || sessionInfo.Type || sessionInfo.type || ""
+    },
+    drivers: feeds.drivers || {},
+    timing: {
+      data: feeds.timingData || {},
+      app: feeds.timingAppData || {}
+    },
+    trackStatus: normalizarEstadoTrackStatus(feeds.trackStatus || {}),
+    messages: normalizarMensagens(feeds.messages || {}),
+    position: normalizarPosicoes(position || {}),
+    weather: normalizarMeteorologia(feeds.weather || {}),
+    openF1: {
+      stints: normalizarStintsTimingApp(feeds.timingAppData || {}),
+      laps: []
+    },
+    estimatedResumeTime: null,
+    radio: []
+  };
+}
+
 function normalizarRadio(feed, session) {
   const capturas = obterCapturasRadio(feed)
     .filter(entry => entry && typeof entry === "object")
@@ -415,6 +596,13 @@ function sessaoF1Ativa(info) {
 }
 
 async function obterPayloadF1Live() {
+  try {
+    const signalR = await fetchF1SignalRLive();
+    if (signalR) return signalR;
+  } catch (error) {
+    console.warn("SignalR da F1 indisponível; a tentar os feeds estáticos.", error);
+  }
+
   let info;
   try {
     info = await obterSessionInfoF1();
