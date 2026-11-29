@@ -276,16 +276,32 @@
 
 <header class="nav"></header>
 
+<div class="race-drawer-backdrop" id="race-drawer-backdrop" hidden></div>
+<aside class="race-drawer" id="race-drawer" aria-label="Selecionar corrida" aria-hidden="true">
+  <div class="race-drawer-heading">
+    <div>
+      <p class="panel-kicker">ARQUIVO OPENF1</p>
+      <h2>Corridas</h2>
+    </div>
+    <button class="race-drawer-close" id="race-drawer-close" type="button" aria-label="Fechar corridas">×</button>
+  </div>
+  <div class="race-year-tabs" id="race-year-tabs" role="tablist" aria-label="Temporadas"></div>
+  <div class="race-list" id="race-list" aria-live="polite">
+    <p class="race-list-status">A carregar corridas...</p>
+  </div>
+</aside>
+
 <section class="hero live-hero">
   <div class="hero-conteudo live-hero-content">
     <div class="live-session-line">
       <div id="badge-estado" class="etiqueta-live">A VERIFICAR SESSÃO...</div>
-      <span class="session-hud-kicker">FIA PIT WALL <i></i> LIVE TELEMETRY</span>
+      <span class="session-hud-kicker">FIA PIT WALL <i></i> HISTORICAL REPLAY</span>
+      <button class="race-drawer-toggle" id="race-drawer-toggle" type="button" aria-controls="race-drawer" aria-expanded="false">☰ Corridas</button>
     </div>
     <h1 id="nome-gp">A carregar Grande Prémio...</h1>
     <p id="nome-sessao">A obter horário da sessão atual</p>
     <div class="live-clock">
-      <span class="live-clock-label">SESSION CLOCK</span>
+      <span class="live-clock-label">REPLAY TIME</span>
       <div class="cronometro" id="cronometro">--:--:--</div>
     </div>
     <div class="track-status-banner" id="track-status-banner" data-status="green" role="status" aria-live="polite">
@@ -299,6 +315,20 @@
 </section>
 
 <main class="container live-hud-main">
+  <section class="replay-controls" aria-label="Controlos de reprodução da corrida">
+    <div class="replay-controls-top">
+      <button class="replay-play" id="replay-play" type="button" aria-label="Reproduzir replay" disabled>▶ <span>Play</span></button>
+      <div class="replay-speeds" role="group" aria-label="Velocidade de reprodução">
+        <button type="button" data-replay-speed="1" aria-pressed="true" disabled>1x</button>
+        <button type="button" data-replay-speed="2" aria-pressed="false" disabled>2x</button>
+        <button type="button" data-replay-speed="5" aria-pressed="false" disabled>5x</button>
+      </div>
+      <strong class="replay-current-lap" id="replay-current-lap">VOLTA —</strong>
+      <span class="replay-clock" id="replay-clock">00:00 / 00:00</span>
+    </div>
+    <input id="replay-seek" class="replay-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Posição do replay" disabled>
+  </section>
+
   <div class="grelha-principal live-overview-grid">
     <section class="cartao live-panel map-panel" aria-labelledby="map-panel-title">
       <div class="panel-heading">
@@ -359,7 +389,7 @@
           <p class="panel-kicker">03 / TRACK CONDITIONS</p>
           <h2 id="weather-panel-title">Condições em Pista</h2>
         </div>
-        <span class="weather-live-mark"><i></i> LIVE / METEO</span>
+        <span class="weather-live-mark"><i></i> HISTORICAL / METEO</span>
       </div>
       <div class="weather-instruments">
         <article class="weather-instrument weather-temperature">
@@ -434,8 +464,8 @@
   <section class="live-timing" aria-labelledby="live-timing-title">
     <div class="live-timing-heading">
       <div>
-        <p class="live-timing-kicker">Live Timing · FIA</p>
-        <h2 id="live-timing-title">Torre de Tempos &amp; Direção de Prova ao Vivo</h2>
+        <p class="live-timing-kicker">Race Replay · OpenF1</p>
+        <h2 id="live-timing-title">Torre de Tempos &amp; Direção de Prova</h2>
       </div>
       <div class="live-timing-meta">
         <span class="live-source-badge" id="live-source-badge" hidden></span>

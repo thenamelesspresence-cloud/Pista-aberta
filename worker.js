@@ -7,8 +7,6 @@ const CORS_HEADERS = {
 };
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
-const F1_SIGNALR_ORIGIN = "https://livetiming.formula1.com/signalr";
-const F1_SIGNALR_CONNECTION_DATA = '[{"name":"Streaming"}]';
 const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
 const OPENF1_PROXY_ENDPOINTS = new Set([
   "sessions",
@@ -124,7 +122,6 @@ async function decompressFeed(encoded) {
 
 async function fetchF1Json(url) {
   const response = await fetch(url, {
-    cache: "no-store",
     headers: {
       "User-Agent": "Mozilla/5.0",
       "Accept": "application/json"
@@ -155,7 +152,6 @@ async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio =
           "Referer": "https://www.formula1.com/",
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36"
         },
-        cache: "no-store",
         cf: { cacheTtl: 0, cacheEverything: false }
       });
       if (!response.ok) {
@@ -210,6 +206,107 @@ async function fetchOpenF1Array(path) {
     console.warn(`Não foi possível consultar OpenF1 ${path}.`, erro);
     return null;
   }
+}
+
+function raceSession(sessao, agora = Date.now()) {
+  const dateEnd = Date.parse(sessao?.date_end || "");
+  const year = Number(sessao?.year || String(sessao?.date_start || "").slice(0, 4));
+  return sessao?.session_key != null
+    && String(sessao.session_name || "").toLowerCase() === "race"
+    && year >= 2026
+    && Number.isFinite(dateEnd)
+    && dateEnd < agora;
+}
+
+function raceListEntry(sessao) {
+  return {
+    session_key: sessao.session_key,
+    year: Number(sessao.year || String(sessao.date_start || "").slice(0, 4)),
+    name: sessao.meeting_name || "",
+    meeting_name: sessao.meeting_name || "",
+    circuit_short_name: sessao.circuit_short_name || "",
+    country_name: sessao.country_name || "",
+    location: sessao.location || "",
+    date_start: sessao.date_start || "",
+    date_end: sessao.date_end || ""
+  };
+}
+
+async function obterCorridas(year) {
+  const currentYear = new Date().getFullYear();
+  if (!Number.isInteger(year) || year < 2026 || year > currentYear) {
+    return { error: "Ano inválido.", status: 400 };
+  }
+  const sessoes = await fetchOpenF1Array(`/sessions?year=${year}&session_name=Race`);
+  if (!Array.isArray(sessoes)) {
+    return { error: "Não foi possível carregar as corridas OpenF1.", status: 502 };
+  }
+  return {
+    races: sessoes
+      .filter(sessao => raceSession(sessao))
+      .map(raceListEntry)
+      .sort((a, b) => Date.parse(a.date_start || a.date_end) - Date.parse(b.date_start || b.date_end))
+  };
+}
+
+async function obterCorridaOpenF1(sessionKey) {
+  if (sessionKey == null || sessionKey === "") {
+    const races = await obterCorridas(2026);
+    if (races.error) return races;
+    sessionKey = String(races.races.at(-1)?.session_key || "");
+    if (!sessionKey) return { error: "Ainda não existem corridas concluídas desde 2026.", status: 404 };
+  }
+  const chave = encodeURIComponent(sessionKey);
+  let sessoes = await fetchOpenF1Array(`/sessions?session_key=${chave}`);
+  if (!Array.isArray(sessoes)) {
+    return { error: "Não foi possível localizar a sessão OpenF1.", status: 502 };
+  }
+  if (!sessoes.length) {
+    return { error: "A corrida selecionada não foi encontrada na OpenF1.", status: 404 };
+  }
+  const sessao = sessoes?.find(item => raceSession(item));
+  if (!sessao) {
+    return { error: "A sessão pedida não é uma corrida concluída desde 2026.", status: 404 };
+  }
+
+  const filtro = `?session_key=${encodeURIComponent(sessao.session_key)}`;
+  const endpoints = [
+    ["drivers", "drivers"],
+    ["positions", "position"],
+    ["locations", "location"],
+    ["stints", "stints"],
+    ["laps", "laps"],
+    ["messages", "race_control"],
+    ["weather", "weather"],
+    ["radio", "team_radio"]
+  ];
+  const responses = await Promise.all(
+    endpoints.map(async ([key, endpoint]) => [key, await fetchOpenF1Array(`/${endpoint}${filtro}`)])
+  );
+  const data = Object.fromEntries(responses);
+  const unavailableFeeds = endpoints
+    .filter(([key]) => data[key] == null)
+    .map(([, endpoint]) => endpoint);
+  for (const [key] of endpoints) {
+    if (data[key] == null) data[key] = [];
+  }
+
+  return {
+    ok: true,
+    source: "openf1-replay",
+    active: false,
+    sessionInfo: {
+      ...raceListEntry(sessao),
+      sessionKey: String(sessao.session_key),
+      name: sessao.meeting_name || sessao.session_name || "Corrida",
+      dateStart: sessao.date_start,
+      dateEnd: sessao.date_end,
+      circuitShortName: sessao.circuit_short_name || "",
+      countryName: sessao.country_name || "",
+      location: sessao.location || ""
+    },
+    openF1: { ...data, sessionKey: String(sessao.session_key), unavailableFeeds }
+  };
 }
 
 async function proxyOpenF1(url, endpoint) {
@@ -287,13 +384,32 @@ function normalizarEstadoTrackStatus(feed) {
   const code = String(estado.Status ?? estado.status ?? estado.Value ?? estado.value ?? "").trim();
   const message = String(estado.Message ?? estado.message ?? "").trim();
   const text = `${code} ${message}`.toUpperCase().replace(/[_-]+/g, " ");
+  const rawSectorStatus = estado.SectorStatus || estado.sectorStatus || estado.Sectors || estado.sectors || {};
+  const sectorEntries = Array.isArray(rawSectorStatus)
+    ? rawSectorStatus.map((value, index) => [String(index + 1), value])
+    : Object.entries(rawSectorStatus);
+  for (const sector of ["1", "2", "3"]) {
+    const value = estado[`Sector${sector}`] ?? estado[`sector${sector}`];
+    if (value != null) sectorEntries.push([sector, value]);
+  }
+  const sectorFlags = {};
+  for (const [sectorKey, sectorValue] of sectorEntries) {
+    const sectorMatch = String(sectorKey).match(/(?:SECTOR|S)?\s*([123])$/i);
+    if (!sectorMatch) continue;
+    const rawValue = sectorValue && typeof sectorValue === "object"
+      ? sectorValue.Status ?? sectorValue.status ?? sectorValue.Value ?? sectorValue.value ?? ""
+      : sectorValue;
+    const sectorText = String(rawValue).toUpperCase();
+    if (sectorText === "1" || /GREEN|CLEAR/.test(sectorText)) sectorFlags[sectorMatch[1]] = "green";
+    else if (sectorText === "2" || /YELLOW/.test(sectorText)) sectorFlags[sectorMatch[1]] = "yellow";
+  }
   let state = null;
   if (/\bRED\b/.test(text) || code === "5") state = "red";
   else if (code === "6" || /VSC|VIRTUAL SAFETY CAR/.test(text) && !/ENDING|ENDED|CLEAR/.test(text)) state = "vsc";
   else if (code === "4" || /SAFETY ?CAR|SC DEPLOYED/.test(text) && !/ENDING|ENDED|CLEAR/.test(text)) state = "sc";
   else if (/YELLOW/.test(text) || code === "2") state = "yellow";
   else if (/GREEN|ALL CLEAR|TRACK CLEAR|VSC ENDING/.test(text) || ["1", "3", "7"].includes(code)) state = "green";
-  return { code, message, state };
+  return { code, message, state, sectorFlags };
 }
 
 function normalizarMeteorologia(feed) {
@@ -335,185 +451,6 @@ function normalizarStintsTimingApp(feed) {
       compound: stint?.Compound || stint?.compound || ""
     })).filter(stint => Number.isFinite(stint.stint_number));
   });
-}
-
-function identificarFeedSignalR(nome) {
-  const normalizado = String(nome || "").toLowerCase();
-  if (normalizado === "timingdata") return "timingData";
-  if (normalizado === "timingappdata") return "timingAppData";
-  if (normalizado === "driverlist") return "drivers";
-  if (normalizado === "trackstatus") return "trackStatus";
-  if (normalizado === "racecontrolmessages") return "messages";
-  if (normalizado === "weatherdata") return "weather";
-  if (normalizado === "position") return "position";
-  if (normalizado === "position.z") return "positionZ";
-  if (normalizado === "sessioninfo") return "sessionInfo";
-  return null;
-}
-
-function recolherFeedsSignalR(valor, feeds) {
-  if (!valor || typeof valor !== "object") return;
-  if (Array.isArray(valor)) {
-    for (let index = 0; index < valor.length; index++) {
-      const feed = identificarFeedSignalR(valor[index]);
-      if (feed && index + 1 < valor.length) {
-        feeds[feed] = mergeObjects(feeds[feed], valor[index + 1]);
-        index++;
-      } else {
-        recolherFeedsSignalR(valor[index], feeds);
-      }
-    }
-    return;
-  }
-
-  for (const [nome, conteudo] of Object.entries(valor)) {
-    const feed = identificarFeedSignalR(nome);
-    if (feed) feeds[feed] = mergeObjects(feeds[feed], conteudo);
-    if (nome.toLowerCase() === "position" && typeof conteudo?.z === "string") {
-      feeds.positionZ = conteudo.z;
-    }
-    recolherFeedsSignalR(conteudo, feeds);
-  }
-}
-
-async function fetchF1SignalRLive() {
-  const negotiateUrl = new URL(`${F1_SIGNALR_ORIGIN}/negotiate`);
-  negotiateUrl.searchParams.set("connectionData", F1_SIGNALR_CONNECTION_DATA);
-  negotiateUrl.searchParams.set("clientProtocol", "1.5");
-
-  const negotiateResponse = await fetch(negotiateUrl, {
-    headers: {
-      "Accept": "application/json",
-      "Origin": "https://www.formula1.com",
-      "Referer": "https://www.formula1.com/",
-      "User-Agent": "BestHTTP"
-    },
-    cache: "no-store",
-    cf: { cacheTtl: 0, cacheEverything: false }
-  });
-  if (!negotiateResponse.ok) {
-    throw new Error(`SignalR negotiate respondeu com HTTP ${negotiateResponse.status}.`);
-  }
-
-  const negotiate = await negotiateResponse.json();
-  const connectionToken = negotiate.ConnectionToken || negotiate.connectionToken;
-  if (typeof connectionToken !== "string" || !connectionToken) {
-    throw new Error("SignalR negotiate não devolveu ConnectionToken.");
-  }
-
-  const cookies = typeof negotiateResponse.headers.getSetCookie === "function"
-    ? negotiateResponse.headers.getSetCookie()
-    : [negotiateResponse.headers.get("set-cookie") || ""];
-  const cookie = cookies
-    .map(value => value.split(";")[0].trim())
-    .filter(Boolean)
-    .join("; ");
-  const connectUrl = new URL(`${F1_SIGNALR_ORIGIN}/connect`);
-  connectUrl.searchParams.set("transport", "webSockets");
-  connectUrl.searchParams.set("clientProtocol", "1.5");
-  connectUrl.searchParams.set("connectionToken", connectionToken);
-  connectUrl.searchParams.set("connectionData", F1_SIGNALR_CONNECTION_DATA);
-
-  const headers = {
-    "Upgrade": "websocket",
-    "User-Agent": "BestHTTP",
-    "Accept-Encoding": "gzip,identity",
-    "Origin": "https://www.formula1.com",
-    "Referer": "https://www.formula1.com/"
-  };
-  if (cookie) headers.Cookie = cookie;
-
-  const connectResponse = await fetch(connectUrl, {
-    headers,
-    cache: "no-store",
-    cf: { cacheTtl: 0, cacheEverything: false }
-  });
-  const ws = connectResponse.webSocket;
-  if (!ws) {
-    throw new Error(`SignalR connect não abriu WebSocket (HTTP ${connectResponse.status}).`);
-  }
-
-  const feeds = {};
-  let timeoutId;
-  ws.accept();
-  let finishSnapshot;
-  const snapshot = new Promise(resolve => {
-    finishSnapshot = resolve;
-    timeoutId = setTimeout(resolve, 1200);
-    ws.addEventListener("message", event => {
-      const texto = typeof event.data === "string"
-        ? event.data
-        : event.data instanceof ArrayBuffer
-          ? new TextDecoder().decode(event.data)
-          : "";
-      for (const frame of texto.split("\x1e")) {
-        if (!frame.trim()) continue;
-        try {
-          const packet = JSON.parse(frame);
-          recolherFeedsSignalR(packet, feeds);
-          if (packet && Object.prototype.hasOwnProperty.call(packet, "R")) finishSnapshot();
-        } catch (error) {
-          console.warn("Não foi possível interpretar uma mensagem SignalR da F1.", error);
-        }
-      }
-    });
-    ws.addEventListener("error", resolve, { once: true });
-    ws.addEventListener("close", resolve, { once: true });
-  });
-
-  try {
-    ws.send(`${JSON.stringify({
-      H: "Streaming",
-      M: "Subscribe",
-      A: [[
-        "Heartbeat", "Position.z", "TimingData", "TimingAppData", "WeatherData",
-        "TrackStatus", "DriverList", "RaceControlMessages", "SessionInfo", "LapCount"
-      ]],
-      I: 1
-    })}\x1e`);
-    await snapshot;
-  } finally {
-    clearTimeout(timeoutId);
-    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-      ws.close(1000, "Snapshot recebido");
-    }
-  }
-
-  let position = feeds.position;
-  if (typeof feeds.positionZ === "string" && feeds.positionZ) {
-    try {
-      position = parseFeed(await decompressFeed(feeds.positionZ));
-    } catch (error) {
-      console.warn("Não foi possível descomprimir Position.z do SignalR.", error);
-    }
-  }
-
-  if (!Object.keys(feeds).length) return null;
-  const sessionInfo = feeds.sessionInfo || {};
-  return {
-    ok: true,
-    source: "f1-live",
-    active: true,
-    sessionInfo: {
-      status: "active",
-      name: sessionInfo.Name || sessionInfo.name || sessionInfo.Type || sessionInfo.type || ""
-    },
-    drivers: feeds.drivers || {},
-    timing: {
-      data: feeds.timingData || {},
-      app: feeds.timingAppData || {}
-    },
-    trackStatus: normalizarEstadoTrackStatus(feeds.trackStatus || {}),
-    messages: normalizarMensagens(feeds.messages || {}),
-    position: normalizarPosicoes(position || {}),
-    weather: normalizarMeteorologia(feeds.weather || {}),
-    openF1: {
-      stints: normalizarStintsTimingApp(feeds.timingAppData || {}),
-      laps: []
-    },
-    estimatedResumeTime: null,
-    radio: []
-  };
 }
 
 function normalizarRadio(feed, session) {
@@ -590,123 +527,6 @@ function construirBaseUrlSessao(path) {
   return new URL(`/static/${cleanPath}/`, LIVE_TIMING_ORIGIN).href;
 }
 
-function sessaoF1Ativa(info) {
-  const status = String(info?.SessionStatus || info?.sessionStatus || "").toLowerCase();
-  return ["started", "active", "live", "running"].includes(status);
-}
-
-async function obterPayloadF1Live() {
-  try {
-    const signalR = await fetchF1SignalRLive();
-    if (signalR) return signalR;
-  } catch (error) {
-    console.warn("SignalR da F1 indisponível; a tentar os feeds estáticos.", error);
-  }
-
-  let info;
-  try {
-    info = await obterSessionInfoF1();
-  } catch (error) {
-    console.warn("Não foi possível obter SessionInfo da F1.", error);
-    return { debugError: error instanceof Error ? error.message : String(error) };
-  }
-  if (!sessaoF1Ativa(info)) return null;
-
-  const baseUrl = construirBaseUrlSessao(info.Path);
-  const feeds = await Promise.all(
-    Object.entries(FEED_FILES).map(async ([key, feed]) => [
-      key,
-      await fetchF1Feed(baseUrl, feed.name, key === "radio")
-    ])
-  );
-  const data = Object.fromEntries(feeds);
-
-  return {
-    ok: true,
-    source: "f1-live",
-    active: true,
-    sessionInfo: {
-      path: info.Path,
-      status: info.SessionStatus || info.sessionStatus || "",
-      name: info.Name || info.name || ""
-    },
-    drivers: data.drivers,
-    timing: {
-      data: data.timingData,
-      app: data.timingAppData
-    },
-    trackStatus: normalizarEstadoTrackStatus(data.trackStatus),
-    messages: normalizarMensagens(data.messages),
-    position: normalizarPosicoes(data.position),
-    weather: normalizarMeteorologia(data.weather),
-    openF1: {
-      stints: normalizarStintsTimingApp(data.timingAppData),
-      laps: []
-    },
-    estimatedResumeTime: null,
-    radio: normalizarRadio(data.radio, baseUrl)
-  };
-}
-
-async function obterFallbackUltimaSessaoOpenF1() {
-  const agora = Date.now();
-  let sessao = null;
-  for (const ano of [new Date(agora).getFullYear(), new Date(agora).getFullYear() - 1, new Date(agora).getFullYear() - 2]) {
-    const sessoes = await fetchOpenF1Array(`/sessions?year=${ano}`);
-    sessao = (sessoes || [])
-      .filter(item => item.session_key != null && item.date_end && Date.parse(item.date_end) <= agora)
-      .sort((a, b) => Date.parse(b.date_end) - Date.parse(a.date_end))[0] || null;
-    if (sessao) break;
-  }
-  if (!sessao) {
-    return {
-      ok: true,
-      source: "unavailable",
-      active: false,
-      openF1: { positions: [], stints: [], drivers: [], laps: [], messages: [], weather: [] },
-      radio: []
-    };
-  }
-
-  const sessionKey = String(sessao.session_key);
-  const filtro = `?session_key=${encodeURIComponent(sessionKey)}`;
-  const [positions, stints, drivers, laps, messages, weather, radio] = await Promise.all([
-    fetchOpenF1Array(`/position${filtro}`),
-    fetchOpenF1Array(`/stints${filtro}`),
-    fetchOpenF1Array(`/drivers${filtro}`),
-    fetchOpenF1Array(`/laps${filtro}`),
-    fetchOpenF1Array(`/race_control${filtro}`),
-    fetchOpenF1Array(`/weather${filtro}`),
-    fetchOpenF1Array(`/team_radio${filtro}`)
-  ]);
-  return {
-    ok: true,
-    source: "openf1-fallback",
-    active: false,
-    sessionInfo: {
-      sessionKey,
-      name: sessao.session_name || sessao.session_type || "",
-      dateEnd: sessao.date_end
-    },
-    timing: { data: {}, app: {} },
-    drivers: {},
-    trackStatus: null,
-    messages: messages || [],
-    position: {},
-    weather: weather?.at(-1) || null,
-    openF1: {
-      positions: positions || [],
-      stints: stints || [],
-      drivers: drivers || [],
-      laps: laps || [],
-      messages: messages || [],
-      weather: weather || [],
-      sessionKey
-    },
-    radio: radio || []
-  };
-}
-
 async function loadSessionPath() {
   try {
     const response = await fetch("https://formula1.com", {
@@ -743,15 +563,21 @@ export default {
 
     try {
       const url = new URL(request.url);
-      if (url.pathname === "/f1-live") {
-        const livePayload = await obterPayloadF1Live();
-        if (livePayload?.source === "f1-live") {
-          return respond(JSON.stringify(livePayload));
+      if (url.pathname === "/f1-races") {
+        const year = Number(url.searchParams.get("year"));
+        const result = await obterCorridas(year);
+        if (result.error) {
+          return respond(JSON.stringify({ ok: false, error: result.error }), result.status);
         }
+        return respond(JSON.stringify({ ok: true, races: result.races }));
+      }
 
-        const fallback = await obterFallbackUltimaSessaoOpenF1();
-        if (livePayload?.debugError) fallback.debugError = livePayload.debugError;
-        return respond(JSON.stringify(fallback));
+      if (url.pathname === "/f1-live") {
+        const race = await obterCorridaOpenF1(url.searchParams.get("session_key"));
+        if (race.error) {
+          return respond(JSON.stringify({ ok: false, error: race.error }), race.status);
+        }
+        return respond(JSON.stringify(race));
       }
 
       if (url.pathname !== "/" && url.pathname !== "") {
