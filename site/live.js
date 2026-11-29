@@ -6,6 +6,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const F1_LIVE_URL = `${WORKER_URL}/f1-live`;
   const F1_RACES_URL = `${WORKER_URL}/f1-races`;
   const OPENF1_WORKER_BASE = `${WORKER_URL}/v1`;
+  const LOCATION_WINDOW_MS = 5 * 60 * 1000;
+  const LOCATION_WINDOW_STEP_MS = LOCATION_WINDOW_MS / 2;
+  const MAX_LOCATION_GAP_MS = 15000;
 
   const INFO_CIRCUITOS = {
     bahrain: { curvas: 15, termos: ["sakhir", "bahrain"] },
@@ -142,6 +145,14 @@ document.addEventListener("DOMContentLoaded", function () {
   let replaySpeed = 1;
   let replayPlaying = false;
   let replayFrame = 0;
+  let replayLastPanelSecond = -1;
+  let locationGeneration = 0;
+  let locationWindows = new Map();
+  let locationWindowRequests = new Map();
+  let locationWindowFailures = new Map();
+  let locationRequestTimer = null;
+  let locationBoundsGps = null;
+  let focusedTrackerDriver = "";
   let trackerPositionsAreSvg = false;
   let raceListYear = new Date().getFullYear();
   const radioDriverProfileFallbacks = {
@@ -234,7 +245,18 @@ document.addEventListener("DOMContentLoaded", function () {
       equipaCell.appendChild(barraEquipa);
       tr.appendChild(equipaCell);
       adicionarCelula(tr, piloto.code || "---", "live-code");
-      adicionarCelula(tr, piloto.name || "Piloto", "live-driver");
+      const pilotoCell = document.createElement("td");
+      pilotoCell.className = "live-driver";
+      const focoPiloto = document.createElement("button");
+      focoPiloto.type = "button";
+      focoPiloto.className = "live-driver-focus";
+      focoPiloto.dataset.focusDriver = String(piloto.number);
+      focoPiloto.textContent = piloto.name || "Piloto";
+      focoPiloto.setAttribute("aria-label", `Destacar ${piloto.name || piloto.code || "piloto"} no mapa`);
+      focoPiloto.setAttribute("aria-pressed", String(String(piloto.number) === focusedTrackerDriver));
+      if (String(piloto.number) === focusedTrackerDriver) focoPiloto.classList.add("is-focused");
+      pilotoCell.appendChild(focoPiloto);
+      tr.appendChild(pilotoCell);
 
       const composto = obterComposto(piloto.compound);
       const pneuCell = document.createElement("td");
@@ -882,6 +904,19 @@ document.addEventListener("DOMContentLoaded", function () {
     renderizarMarcadoresRastreador();
   }
 
+  function destacarPiloto(numero) {
+    const chave = String(numero || "");
+    if (!trackerDrivers.some(piloto => String(piloto.number) === chave)) return;
+    if (!obterPilotosSelecionados().some(piloto => String(piloto.number) === chave)) {
+      selectedTrackerDrivers = new Set(obterPilotosSelecionados().map(piloto => String(piloto.number)));
+      selectedTrackerDrivers.add(chave);
+      trackerMode = "custom";
+    }
+    focusedTrackerDriver = chave;
+    renderizarControlosRastreador();
+    renderizarMarcadoresRastreador();
+  }
+
   function obterBoundsRota() {
     if (!pontosCircuitoSvg.length) return null;
     const xs = pontosCircuitoSvg.map(ponto => ponto[0]);
@@ -989,9 +1024,13 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (!marcador) marcador = criarMarcadorPiloto(svgGroup, piloto);
       marcador.setAttribute("transform", `translate(${posicao.x.toFixed(1)} ${posicao.y.toFixed(1)})`);
+      const emDestaque = numero === focusedTrackerDriver;
+      marcador.classList.toggle("is-focused", emDestaque);
+      marcador.querySelector("circle").setAttribute("r", emDestaque ? "18" : "13");
       const cor = corSegura(piloto.teamColor);
       if (marcador.dataset.color !== cor) {
         marcador.querySelector("circle").setAttribute("fill", cor);
+        marcador.style.setProperty("--driver-color", cor);
         marcador.dataset.color = cor;
       }
       const texto = piloto.code || numero;
@@ -1014,21 +1053,33 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!botao) return;
       trackerMode = botao.dataset.trackerPreset;
       selectedTrackerDrivers.clear();
+      if (trackerMode === "clear" || !obterPilotosSelecionados().some(piloto => String(piloto.number) === focusedTrackerDriver)) {
+        focusedTrackerDriver = "";
+      }
       renderizarControlosRastreador();
       renderizarMarcadoresRastreador();
     });
     driverTrackerList?.addEventListener("click", evento => {
       const botao = evento.target.closest("[data-driver-number]");
       if (!botao) return;
+      const numero = String(botao.dataset.driverNumber);
       if (trackerMode !== "custom") {
         selectedTrackerDrivers = new Set(obterPilotosSelecionados().map(piloto => String(piloto.number)));
         trackerMode = "custom";
       }
-      const numero = String(botao.dataset.driverNumber);
-      if (selectedTrackerDrivers.has(numero)) selectedTrackerDrivers.delete(numero);
-      else selectedTrackerDrivers.add(numero);
+      if (selectedTrackerDrivers.has(numero) && focusedTrackerDriver === numero) {
+        selectedTrackerDrivers.delete(numero);
+        focusedTrackerDriver = "";
+      } else {
+        selectedTrackerDrivers.add(numero);
+        focusedTrackerDriver = numero;
+      }
       renderizarControlosRastreador();
       renderizarMarcadoresRastreador();
+    });
+    liveStandingsBody?.addEventListener("click", evento => {
+      const botao = evento.target.closest("[data-focus-driver]");
+      if (botao) destacarPiloto(botao.dataset.focusDriver);
     });
   }
 
@@ -1407,19 +1458,6 @@ document.addEventListener("DOMContentLoaded", function () {
     return ordenados.slice(0, inicio).map(item => item.evento);
   }
 
-  function ultimoEventoAntes(ordenados, timestamp) {
-    let inicio = 0;
-    let fim = ordenados.length;
-    while (inicio < fim) {
-      const meio = (inicio + fim) >> 1;
-      if (ordenados[meio].timestamp <= timestamp) inicio = meio + 1;
-      else fim = meio;
-    }
-    if (!inicio) return null;
-    const item = ordenados[inicio - 1];
-    return item.evento ?? item;
-  }
-
   function formatarDuracaoReplay(ms) {
     const total = Math.max(0, Math.floor(ms / 1000));
     const horas = Math.floor(total / 3600);
@@ -1521,7 +1559,8 @@ document.addEventListener("DOMContentLoaded", function () {
     } : null;
   }
 
-  async function carregarMapaReplay(sessionInfo, locations) {
+  async function carregarMapaReplay(sessionInfo, locations, generation = locationGeneration) {
+    if (generation !== locationGeneration) return;
     const circuito = obterCircuitoPorNome(sessionInfo);
     const mapaId = circuito && MAPA_CIRCUITOS[circuito.circuitId];
     if (mapaId) {
@@ -1529,6 +1568,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const resposta = await fetch(`${URL_MAPAS}${mapaId}.geojson`);
         if (resposta.ok) {
           const geojson = await resposta.json();
+          if (generation !== locationGeneration) return;
           const feature = geojson.features?.at(0);
           if (feature?.geometry?.coordinates?.length) {
             desenharSvgCircuito(feature.geometry.coordinates, INFO_CIRCUITOS[circuito.circuitId]?.curvas, null);
@@ -1557,6 +1597,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const pontos = (amostra.length >= 20 ? amostra : maiorGrupo).filter((_, index, lista) =>
       index % Math.max(1, Math.ceil(lista.length / 900)) === 0
     ).map(ponto => [Number(ponto.x), Number(ponto.y)]);
+    if (generation !== locationGeneration) return;
     if (pontos.length >= 15) desenharSvgCircuito(pontos, null, null);
     else {
       pontosCircuitoSvg = [];
@@ -1566,41 +1607,188 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function indexarLocalizacoes(registos) {
     const porPiloto = new Map();
-    const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    const vistos = new Set();
     (Array.isArray(registos) ? registos : []).forEach(ponto => {
       const numero = String(ponto.driver_number || "");
       const timestamp = timestampEvento(ponto);
       if (!numero || timestamp == null || !Number.isFinite(Number(ponto.x)) || !Number.isFinite(Number(ponto.y))) return;
       const x = Number(ponto.x);
       const y = Number(ponto.y);
-      bounds.minX = Math.min(bounds.minX, x);
-      bounds.maxX = Math.max(bounds.maxX, x);
-      bounds.minY = Math.min(bounds.minY, y);
-      bounds.maxY = Math.max(bounds.maxY, y);
+      if (x === 0 && y === 0) return;
+      const chave = `${numero}|${timestamp}`;
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
       if (!porPiloto.has(numero)) porPiloto.set(numero, []);
       porPiloto.get(numero).push({ timestamp, x, y });
     });
     porPiloto.forEach(pontos => pontos.sort((a, b) => a.timestamp - b.timestamp));
-    return {
-      porPiloto,
-      bounds: Number.isFinite(bounds.minX) ? bounds : null
+    return porPiloto;
+  }
+
+  function boundsDaAmostraLocalizacao(registos, inicio, fim) {
+    const validos = (Array.isArray(registos) ? registos : []).filter(ponto => {
+      const x = Number(ponto.x);
+      const y = Number(ponto.y);
+      const timestamp = timestampEvento(ponto);
+      return timestamp != null && timestamp >= inicio && timestamp <= fim
+        && Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+    });
+    const voltas = (replayData?.openF1?.laps || [])
+      .filter(volta => {
+        const dataInicio = Date.parse(volta.date_start || "");
+        const duracao = Number(volta.lap_duration) * 1000;
+        return Number.isFinite(dataInicio) && duracao > 40000
+          && dataInicio >= inicio && dataInicio + duracao <= fim
+          && !volta.is_pit_out_lap;
+      })
+      .sort((a, b) => Number(a.lap_duration) - Number(b.lap_duration));
+    const volta = voltas[0];
+    const voltaInicio = volta ? Date.parse(volta.date_start) : NaN;
+    const voltaFim = voltaInicio + Number(volta?.lap_duration) * 1000;
+    let amostra = volta
+      ? validos.filter(ponto => String(ponto.driver_number) === String(volta.driver_number)
+        && Date.parse(ponto.date) >= voltaInicio && Date.parse(ponto.date) <= voltaFim)
+      : [];
+    if (amostra.length < 20) {
+      const pontosPorPiloto = new Map();
+      validos.forEach(ponto => {
+        const numero = String(ponto.driver_number);
+        if (!pontosPorPiloto.has(numero)) pontosPorPiloto.set(numero, []);
+        pontosPorPiloto.get(numero).push(ponto);
+      });
+      amostra = [...pontosPorPiloto.values()].sort((a, b) => b.length - a.length)[0] || [];
+    }
+    if (amostra.length < 15) return null;
+    const xs = amostra.map(ponto => Number(ponto.x));
+    const ys = amostra.map(ponto => Number(ponto.y));
+    const bounds = {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys)
     };
+    return bounds.maxX > bounds.minX && bounds.maxY > bounds.minY ? bounds : null;
+  }
+
+  function obterIndiceJanelaLocalizacao(timestamp) {
+    const duracaoTotal = Math.max(0, replayEndMs - replayStartMs);
+    const numeroJanelas = Math.max(1, Math.ceil(duracaoTotal / LOCATION_WINDOW_STEP_MS));
+    return Math.max(0, Math.min(
+      numeroJanelas - 1,
+      Math.floor(Math.max(0, timestamp - replayStartMs) / LOCATION_WINDOW_STEP_MS)
+    ));
+  }
+
+  function intervaloJanelaLocalizacao(indice) {
+    const inicio = replayStartMs + indice * LOCATION_WINDOW_STEP_MS;
+    return {
+      inicio: Math.max(replayStartMs, inicio),
+      fim: Math.min(replayEndMs, inicio + LOCATION_WINDOW_MS)
+    };
+  }
+
+  async function carregarJanelaLocalizacao(indice, sessionKey = selectedRaceKey, generation = locationGeneration) {
+    if (locationWindows.has(indice)) return locationWindows.get(indice);
+    if (locationWindowRequests.has(indice)) return locationWindowRequests.get(indice);
+
+    const { inicio, fim } = intervaloJanelaLocalizacao(indice);
+    const parametros = new URLSearchParams();
+    parametros.set("session_key", sessionKey);
+    parametros.set("date>=", new Date(inicio).toISOString());
+    parametros.set("date<=", new Date(fim).toISOString());
+    const pedido = (async () => {
+      try {
+        const resposta = await fetch(`${OPENF1_WORKER_BASE}/location?${parametros.toString()}`);
+        if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}.`);
+        const dados = await resposta.json();
+        if (!Array.isArray(dados)) throw new Error("OpenF1 devolveu coordenadas inválidas.");
+        if (generation !== locationGeneration || sessionKey !== selectedRaceKey) return null;
+
+        locationWindows.set(indice, dados);
+        replayData.locationIndex = indexarLocalizacoes([...locationWindows.values()].flat());
+        if (!locationBoundsGps) {
+          locationBoundsGps = boundsDaAmostraLocalizacao(
+            dados,
+            inicio,
+            fim
+          );
+          if (locationBoundsGps && !document.getElementById("svg-circuito")) {
+            await carregarMapaReplay(replayData.sessionInfo, dados, generation);
+          }
+        }
+        return dados;
+      } catch (erro) {
+        if (generation === locationGeneration) locationWindowFailures.set(indice, Date.now());
+        console.error(`Não foi possível carregar a janela de localização ${indice + 1}.`, erro);
+        return null;
+      }
+    })();
+    locationWindowRequests.set(indice, pedido);
+    try {
+      return await pedido;
+    } finally {
+      if (locationWindowRequests.get(indice) === pedido) locationWindowRequests.delete(indice);
+    }
+  }
+
+  function solicitarJanelaLocalizacao(timestamp) {
+    const indice = obterIndiceJanelaLocalizacao(timestamp);
+    if (locationWindows.has(indice) || locationWindowRequests.has(indice)) return;
+    const falhaEm = locationWindowFailures.get(indice);
+    if (falhaEm && Date.now() - falhaEm < 30000) return;
+    const sessionKey = selectedRaceKey;
+    const generation = locationGeneration;
+    const carregar = () => {
+      locationRequestTimer = null;
+      carregarJanelaLocalizacao(indice, sessionKey, generation).then(dados => {
+        if (!dados || generation !== locationGeneration || !replayData) return;
+        locationWindowFailures.delete(indice);
+        const localizacoes = posicoesReplay(replayTimeMs);
+        atualizarDadosRastreador("replay", trackerDrivers, localizacoes, true);
+      });
+    };
+    if (replayPlaying) {
+      carregar();
+      return;
+    }
+    if (locationRequestTimer != null) clearTimeout(locationRequestTimer);
+    locationRequestTimer = setTimeout(carregar, 120);
   }
 
   function posicoesReplay(timestamp) {
     const boundsSvg = obterBoundsRota();
     const localizacoes = replayData?.locationIndex;
-    if (!boundsSvg || !localizacoes?.bounds) return {};
-    const source = localizacoes.bounds;
+    const source = locationBoundsGps;
+    if (!boundsSvg || !source || !localizacoes?.size) return {};
     const width = boundsSvg.maxX - boundsSvg.minX || 1;
     const height = boundsSvg.maxY - boundsSvg.minY || 1;
     const result = {};
-    localizacoes.porPiloto.forEach((pontos, numero) => {
-      const ponto = ultimoEventoAntes(pontos, timestamp);
-      if (!ponto) return;
+    localizacoes.forEach((pontos, numero) => {
+      let inicio = 0;
+      let fim = pontos.length;
+      while (inicio < fim) {
+        const meio = (inicio + fim) >> 1;
+        if (pontos[meio].timestamp <= timestamp) inicio = meio + 1;
+        else fim = meio;
+      }
+      const anterior = pontos[inicio - 1];
+      const seguinte = pontos[inicio];
+      if (!anterior) return;
+      const idade = timestamp - anterior.timestamp;
+      if (idade > MAX_LOCATION_GAP_MS) return;
+      let x = anterior.x;
+      let y = anterior.y;
+      if (seguinte && seguinte.timestamp > anterior.timestamp
+        && seguinte.timestamp - anterior.timestamp <= MAX_LOCATION_GAP_MS) {
+        const fracao = Math.max(0, Math.min(1,
+          (timestamp - anterior.timestamp) / (seguinte.timestamp - anterior.timestamp)
+        ));
+        x += (seguinte.x - anterior.x) * fracao;
+        y += (seguinte.y - anterior.y) * fracao;
+      }
       result[numero] = {
-        X: boundsSvg.minX + ((ponto.x - source.minX) / (source.maxX - source.minX || 1)) * width,
-        Y: boundsSvg.maxY - ((ponto.y - source.minY) / (source.maxY - source.minY || 1)) * height,
+        X: boundsSvg.minX + ((x - source.minX) / (source.maxX - source.minX)) * width,
+        Y: boundsSvg.maxY - ((y - source.minY) / (source.maxY - source.minY)) * height,
         isOnTrack: true
       };
     });
@@ -1622,6 +1810,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!replayData) return;
     const tempo = replayTimeMs;
     const dados = replayData.openF1;
+    solicitarJanelaLocalizacao(tempo);
     const locationsAte = posicoesReplay(tempo);
     const positions = eventosAte(replayData.indexes.positions, tempo);
     const laps = eventosAte(replayData.indexes.laps, tempo);
@@ -1651,6 +1840,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const voltas = laps.map(item => Number(item.lap_number)).filter(Number.isFinite);
     replayCurrentLap.textContent = `VOLTA ${voltas.length ? Math.max(...voltas) : "—"}`;
     atualizarControlosReplay();
+    replayLastPanelSecond = Math.floor(tempo / 1000);
+  }
+
+  function atualizarMarcadoresReplay() {
+    if (!replayData) return;
+    trackerWorkerPositions = posicoesReplay(replayTimeMs);
+    renderizarMarcadoresRastreador();
   }
 
   function avancarReplay(timestampFrame) {
@@ -1660,7 +1856,12 @@ document.addEventListener("DOMContentLoaded", function () {
     replayLastFrameAt = timestampFrame;
     replayTimeMs = Math.min(replayEndMs, replayTimeMs + delta * replaySpeed);
     replaySeek.value = String(Math.floor((replayTimeMs - replayStartMs) / 1000));
-    renderizarEstadoReplay();
+    if (Math.floor(replayTimeMs / 1000) !== replayLastPanelSecond) {
+      renderizarEstadoReplay();
+    } else {
+      atualizarMarcadoresReplay();
+      atualizarControlosReplay();
+    }
     if (replayTimeMs >= replayEndMs) {
       replayPlaying = false;
       replayLastFrameAt = 0;
@@ -1672,6 +1873,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
   async function carregarCorrida(sessionKey) {
     selectedRaceKey = String(sessionKey);
+    const generation = ++locationGeneration;
+    locationWindows.clear();
+    locationWindowRequests.clear();
+    locationWindowFailures.clear();
+    if (locationRequestTimer != null) clearTimeout(locationRequestTimer);
+    locationRequestTimer = null;
+    locationBoundsGps = null;
+    focusedTrackerDriver = "";
+    replayLastPanelSecond = -1;
     replayPlaying = false;
     cancelAnimationFrame(replayFrame);
     replayData = null;
@@ -1688,6 +1898,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!resposta.ok || payload?.ok !== true || payload.source !== "openf1-replay") {
         throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
       }
+      if (generation !== locationGeneration) return;
       replayData = payload;
       const info = payload.sessionInfo;
       const openF1 = payload.openF1 || {};
@@ -1699,7 +1910,7 @@ document.addEventListener("DOMContentLoaded", function () {
         weather: ordenarEventos(openF1.weather),
         radio: ordenarEventos(openF1.radio)
       };
-      replayData.locationIndex = indexarLocalizacoes(openF1.locations);
+      replayData.locationIndex = new Map();
       replayStartMs = Date.parse(info.dateStart || info.date_start || "");
       replayEndMs = Date.parse(info.dateEnd || info.date_end || "");
       const latestEvent = Math.max(...Object.values(replayData.indexes)
@@ -1719,7 +1930,8 @@ document.addEventListener("DOMContentLoaded", function () {
       badgeEstado.textContent = "REPLAY HISTÓRICO";
       badgeEstado.classList.remove("em-direto");
       sessaoEmDireto = false;
-      await carregarMapaReplay(info, openF1.locations);
+      await carregarMapaReplay(info, [], generation);
+      if (generation !== locationGeneration) return;
       trackerMode = "all";
       replaySeek.disabled = false;
       replayPlay.disabled = false;
@@ -1734,6 +1946,7 @@ document.addEventListener("DOMContentLoaded", function () {
         botao.setAttribute("aria-current", String(botao.dataset.sessionKey === selectedRaceKey));
       });
     } catch (erro) {
+      if (generation !== locationGeneration) return;
       console.error("Erro ao carregar corrida histórica OpenF1.", erro);
       replayData = null;
       badgeEstado.textContent = "ERRO NO REPLAY";
@@ -1765,6 +1978,8 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       if (replayTimeMs >= replayEndMs) replayTimeMs = replayStartMs;
+      if (locationRequestTimer != null) clearTimeout(locationRequestTimer);
+      locationRequestTimer = null;
       replayPlaying = true;
       replayLastFrameAt = 0;
       replayFrame = requestAnimationFrame(avancarReplay);

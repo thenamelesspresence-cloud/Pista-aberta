@@ -274,7 +274,6 @@ async function obterCorridaOpenF1(sessionKey) {
   const endpoints = [
     ["drivers", "drivers"],
     ["positions", "position"],
-    ["locations", "location"],
     ["stints", "stints"],
     ["laps", "laps"],
     ["messages", "race_control"],

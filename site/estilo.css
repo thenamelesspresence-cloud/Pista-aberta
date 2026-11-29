@@ -1464,6 +1464,15 @@ body.news-page {
     stroke: rgba(0, 0, 0, .65);
     stroke-width: 1.5px;
 }
+.driver-marker.is-focused circle {
+    stroke: #FFFFFF;
+    stroke-width: 4px;
+    filter: drop-shadow(0 0 7px var(--driver-color, #FFFFFF));
+}
+.driver-marker.is-focused text {
+    font-size: 12px;
+    stroke-width: 2px;
+}
 
 .team-radio-section {
     margin-bottom: 24px;
@@ -2659,6 +2668,27 @@ body.live-hud-page .live-standings .live-driver {
     font-size: 1.05rem;
     font-weight: 600;
     overflow-wrap: anywhere;
+}
+
+body.live-hud-page .live-driver-focus {
+    display: inline;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+body.live-hud-page .live-driver-focus:hover,
+body.live-hud-page .live-driver-focus:focus-visible,
+body.live-hud-page .live-driver-focus.is-focused {
+    color: #FFFFFF;
+    text-decoration: underline;
+    text-decoration-color: #F5C518;
+    text-underline-offset: 3px;
 }
 
 body.live-hud-page .live-standings .live-tyre-cell { white-space: nowrap; }
