@@ -63,5 +63,15 @@
   });
 
   wrap.appendChild(menu);
+  if (document.body.classList.contains("live-hud-page")) {
+    var raceDrawerToggle = document.createElement("button");
+    raceDrawerToggle.className = "race-drawer-toggle";
+    raceDrawerToggle.id = "race-drawer-toggle";
+    raceDrawerToggle.type = "button";
+    raceDrawerToggle.setAttribute("aria-controls", "race-drawer");
+    raceDrawerToggle.setAttribute("aria-expanded", "false");
+    raceDrawerToggle.textContent = "☰ Corridas";
+    wrap.appendChild(raceDrawerToggle);
+  }
   header.replaceChildren(wrap);
 })();

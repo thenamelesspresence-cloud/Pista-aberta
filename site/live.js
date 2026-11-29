@@ -452,13 +452,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function renderizarMensagensLive(feed, fonte = "RACE CONTROL", estimatedResumeTime = null, statusPista = null) {
-    const mensagens = Array.isArray(feed)
-      ? [...feed]
-        .sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
-        .slice(-15)
-        .reverse()
+    const historico = Array.isArray(feed)
+      ? [...feed].sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
       : [];
-    atualizarHUDPista(mensagens, fonte, estimatedResumeTime, statusPista);
+    atualizarHUDPista(historico.slice().reverse(), fonte, estimatedResumeTime, statusPista);
+    const mensagens = historico.slice(-15).reverse();
     liveControlMessages.replaceChildren();
 
     if (!mensagens.length) {
@@ -604,6 +602,16 @@ document.addEventListener("DOMContentLoaded", function () {
     if (valor == null || valor === "") return null;
     const numero = Number(valor);
     return Number.isFinite(numero) ? numero : null;
+  }
+
+  function stintsAteVoltas(stints, laps) {
+    const voltasAtuais = ultimosPorPiloto(laps);
+    return (Array.isArray(stints) ? stints : []).filter(stint => {
+      const voltaAtual = voltasAtuais.get(String(stint.driver_number));
+      const voltaInicio = numeroDisponivel(stint.lap_start);
+      const numeroVoltaAtual = numeroDisponivel(voltaAtual?.lap_number);
+      return voltaInicio != null && numeroVoltaAtual != null && voltaInicio <= numeroVoltaAtual;
+    });
   }
 
   function normalizarOpenF1Classificacao(dados) {
@@ -1616,9 +1624,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const dados = replayData.openF1;
     const locationsAte = posicoesReplay(tempo);
     const positions = eventosAte(replayData.indexes.positions, tempo);
-    const stints = eventosAte(replayData.indexes.stints, tempo)
-      .map(stint => ({ ...stint, total_laps: null }));
     const laps = eventosAte(replayData.indexes.laps, tempo);
+    const stints = stintsAteVoltas(dados.stints, laps)
+      .map(stint => ({ ...stint, total_laps: null }));
     const drivers = dados.drivers;
     const classificacao = normalizarOpenF1Classificacao({ positions, stints, laps, drivers });
     atualizarDadosRastreador("replay", classificacao, locationsAte, true);

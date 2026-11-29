@@ -213,6 +213,7 @@ function raceSession(sessao, agora = Date.now()) {
   const year = Number(sessao?.year || String(sessao?.date_start || "").slice(0, 4));
   return sessao?.session_key != null
     && String(sessao.session_name || "").toLowerCase() === "race"
+    && sessao.is_cancelled !== true
     && year >= 2026
     && Number.isFinite(dateEnd)
     && dateEnd < agora;
