@@ -1022,6 +1022,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!renderizar.locationCache) renderizar.locationCache = new Map();
       if (!renderizar.locationRequests) renderizar.locationRequests = new Map();
       if (!renderizar.locationFailures) renderizar.locationFailures = new Map();
+      if (!renderizar.locationShortWindows) renderizar.locationShortWindows = new Set();
 
       const janelaMs = 2 * 60 * 1000;
       const instante = replayTimeMs;
@@ -1030,8 +1031,8 @@ document.addEventListener("DOMContentLoaded", function () {
         totalJanelas - 1,
         Math.floor((instante - replayStartMs) / janelaMs)
       ));
-      const inicio = Math.max(replayStartMs, replayStartMs + indiceJanela * janelaMs);
-      const fim = Math.min(replayEndMs, inicio + janelaMs);
+      const inicio = Math.max(replayStartMs, instante - janelaMs / 2);
+      const fim = Math.min(replayEndMs, instante + janelaMs / 2);
       const sessionKey = selectedRaceKey;
       const cacheKey = `${sessionKey}:${indiceJanela}`;
       const prepararLocalizacoes = registos => {
@@ -1064,8 +1065,19 @@ document.addEventListener("DOMContentLoaded", function () {
       };
       const calcularPosicoes = localizacoes => {
         const boundsSvg = obterBoundsRota();
-        const boundsGps = locationBoundsGps || localizacoes.bounds;
-        if (!boundsSvg || !boundsGps || boundsGps.maxX <= boundsGps.minX || boundsGps.maxY <= boundsGps.minY) {
+        const boundsExistentes = locationBoundsGps;
+        const boundsGps = boundsExistentes
+          && Number.isFinite(boundsExistentes.minX)
+          && Number.isFinite(boundsExistentes.maxX)
+          && Number.isFinite(boundsExistentes.minY)
+          && Number.isFinite(boundsExistentes.maxY)
+          && boundsExistentes.maxX > boundsExistentes.minX
+          && boundsExistentes.maxY > boundsExistentes.minY
+          ? boundsExistentes
+          : localizacoes.bounds;
+        if (!boundsSvg || !boundsGps || !Number.isFinite(boundsGps.minX) || !Number.isFinite(boundsGps.maxX)
+          || !Number.isFinite(boundsGps.minY) || !Number.isFinite(boundsGps.maxY)
+          || boundsGps.maxX <= boundsGps.minX || boundsGps.maxY <= boundsGps.minY) {
           return new Map();
         }
         const largura = boundsSvg.maxX - boundsSvg.minX || 1;
@@ -1083,16 +1095,27 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           const anterior = pontos[baixo - 1];
           const seguinte = pontos[baixo];
-          if (!anterior || instante - anterior.timestamp > MAX_LOCATION_GAP_MS) return;
-          let x = anterior.x;
-          let y = anterior.y;
-          if (seguinte && seguinte.timestamp > anterior.timestamp
-            && seguinte.timestamp - anterior.timestamp <= MAX_LOCATION_GAP_MS) {
+          const anteriorValido = anterior
+            && Math.abs(anterior.timestamp - instante) <= MAX_LOCATION_GAP_MS;
+          const seguinteValido = seguinte
+            && Math.abs(seguinte.timestamp - instante) <= MAX_LOCATION_GAP_MS;
+          if (!anteriorValido && !seguinteValido) return;
+          let x;
+          let y;
+          if (anteriorValido && seguinteValido && seguinte.timestamp > anterior.timestamp) {
             const fracao = Math.max(0, Math.min(1,
               (instante - anterior.timestamp) / (seguinte.timestamp - anterior.timestamp)
             ));
-            x += (seguinte.x - anterior.x) * fracao;
-            y += (seguinte.y - anterior.y) * fracao;
+            x = anterior.x + (seguinte.x - anterior.x) * fracao;
+            y = anterior.y + (seguinte.y - anterior.y) * fracao;
+          } else {
+            const ponto = !anteriorValido
+              ? seguinte
+              : !seguinteValido || Math.abs(anterior.timestamp - instante) <= Math.abs(seguinte.timestamp - instante)
+                ? anterior
+                : seguinte;
+            x = ponto.x;
+            y = ponto.y;
           }
           posicoes.set(String(piloto.number), {
             x: boundsSvg.minX + ((x - boundsGps.minX) / (boundsGps.maxX - boundsGps.minX)) * largura,
@@ -1102,40 +1125,82 @@ document.addEventListener("DOMContentLoaded", function () {
         return posicoes;
       };
 
-      if (renderizar.locationCache.has(cacheKey)) {
-        posicoesLive = calcularPosicoes(renderizar.locationCache.get(cacheKey));
+      const cacheJanelas = renderizar.locationCache.get(cacheKey) || [];
+      const localizacoesCache = cacheJanelas.find(janela =>
+        instante >= janela.inicio && instante <= janela.fim
+      );
+      if (localizacoesCache) {
+        posicoesLive = calcularPosicoes(localizacoesCache);
       } else {
         const falhaEm = renderizar.locationFailures.get(cacheKey);
-        if ((!falhaEm || Date.now() - falhaEm >= 30000) && !renderizar.locationRequests.has(cacheKey)) {
-          const parametros = new URLSearchParams();
-          parametros.set("session_key", sessionKey);
-          parametros.set("date>=", new Date(inicio).toISOString());
-          parametros.set("date<=", new Date(fim).toISOString());
+        const agora = performance.now();
+        if ((!falhaEm || agora - falhaEm >= 30000) && !renderizar.locationRequests.has(cacheKey)) {
+          const pedirLocalizacoes = async (inicioPedido, fimPedido) => {
+            const parametros = new URLSearchParams();
+            parametros.set("session_key", sessionKey);
+            parametros.set("date>=", new Date(inicioPedido).toISOString());
+            parametros.set("date<=", new Date(fimPedido).toISOString());
+            const url = `${OPENF1_WORKER_BASE}/location?${parametros.toString()}`;
+            console.log("Pedido de posições OpenF1:", url);
+            return { resposta: await fetch(url), url };
+          };
           const pedido = (async () => {
+            let carregado = false;
+            let inicioDados = renderizar.locationShortWindows.has(cacheKey)
+              ? Math.max(replayStartMs, instante - 15000)
+              : inicio;
+            let fimDados = renderizar.locationShortWindows.has(cacheKey)
+              ? Math.min(replayEndMs, instante + 30000)
+              : fim;
             try {
-              const resposta = await fetch(`${OPENF1_WORKER_BASE}/location?${parametros.toString()}`);
-              if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}.`);
-              const dados = await resposta.json();
-              if (!Array.isArray(dados)) throw new Error("OpenF1 devolveu coordenadas inválidas.");
-              renderizar.locationCache.set(cacheKey, prepararLocalizacoes(dados));
-              renderizar.locationFailures.delete(cacheKey);
-              const indiceAtual = Math.max(0, Math.min(
-                totalJanelas - 1,
-                Math.floor((replayTimeMs - replayStartMs) / janelaMs)
-              ));
-              if (selectedRaceKey === sessionKey && replayData && indiceAtual === indiceJanela) {
-                renderizarMarcadoresRastreador();
+              let resultado = await pedirLocalizacoes(inicioDados, fimDados);
+              if (resultado.resposta.status === 422 && !renderizar.locationShortWindows.has(cacheKey)) {
+                renderizar.locationShortWindows.add(cacheKey);
+                inicioDados = Math.max(replayStartMs, instante - 15000);
+                fimDados = Math.min(replayEndMs, instante + 30000);
+                resultado = await pedirLocalizacoes(inicioDados, fimDados);
               }
+              if (!resultado.resposta.ok) {
+                throw new Error(`Worker respondeu com HTTP ${resultado.resposta.status}.`);
+              }
+              const dados = await resultado.resposta.json();
+              if (!Array.isArray(dados)) throw new Error("OpenF1 devolveu coordenadas inválidas.");
+              console.log(`${dados.length} pontos /location recebidos:`, resultado.url);
+              const prepared = prepararLocalizacoes(dados);
+              const cacheAtual = renderizar.locationCache.get(cacheKey) || [];
+              cacheAtual.push({
+                ...prepared,
+                inicio: inicioDados,
+                fim: fimDados
+              });
+              renderizar.locationCache.set(cacheKey, cacheAtual);
+              renderizar.locationFailures.delete(cacheKey);
+              carregado = true;
             } catch (erro) {
-              renderizar.locationFailures.set(cacheKey, Date.now());
+              renderizar.locationFailures.set(cacheKey, performance.now());
               console.error(`Não foi possível carregar a janela de localização ${indiceJanela + 1}.`, erro);
             } finally {
               renderizar.locationRequests.delete(cacheKey);
+            }
+            const indiceAtual = Math.max(0, Math.min(
+              totalJanelas - 1,
+              Math.floor((replayTimeMs - replayStartMs) / janelaMs)
+            ));
+            if (carregado && selectedRaceKey === sessionKey && replayData && indiceAtual === indiceJanela) {
+              renderizarMarcadoresRastreador();
             }
           })();
           renderizar.locationRequests.set(cacheKey, pedido);
         }
       }
+
+      const posicoesRastreador = {};
+      posicoesLive.forEach((posicao, numero) => {
+        posicoesRastreador[numero] = { X: posicao.x, Y: posicao.y, isOnTrack: true };
+      });
+      trackerWorkerPositions = posicoesRastreador;
+      trackerPositionsAreSvg = true;
+      atualizarEstadoRastreador();
     }
     const ativos = new Set(selecionados
       .filter(piloto => posicoesLive.has(String(piloto.number)))
