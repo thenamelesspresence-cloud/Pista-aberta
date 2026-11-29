@@ -40,14 +40,16 @@ const eFormula1 = (url, title, categories, description) => {
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 const GEMINI_API_KEY = String(process.env.GEMINI_API_KEY || "").trim();
-const GEMINI_INTERVAL_MS = 6500;
-let lastGeminiRequest = 0;
+const GEMINI_INTERVAL_MS = 1000;
+const GEMINI_MAX_PER_RUN = 15;
+
+if (GEMINI_API_KEY) {
+  console.log("[Gemini] Chave ativa");
+} else {
+  console.warn("[Gemini] GEMINI_API_KEY não detetada; os textos originais serão mantidos.");
+}
 
 async function reescreverEditorial(title, summary, link) {
-  const delay = GEMINI_INTERVAL_MS - (Date.now() - lastGeminiRequest);
-  if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-  lastGeminiRequest = Date.now();
-
   const prompt = [
     "És o editor da Pista Aberta, publicação de Fórmula 1 em Português de Portugal (pt-PT).",
     "Reescreve o título e o resumo em pt-PT, usando naturalmente termos como boxes, qualificação e monolugar.",
@@ -86,7 +88,10 @@ async function reescreverEditorial(title, summary, link) {
       }),
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error("Gemini -> " + response.status);
+    if (!response.ok) {
+      console.error("[Gemini] Erro HTTP " + response.status + " ao processar " + link);
+      return null;
+    }
     const data = await response.json();
     const parts = data && data.candidates && data.candidates[0]
       && data.candidates[0].content && data.candidates[0].content.parts;
@@ -323,7 +328,7 @@ async function noticias() {
       }
     } catch (e) { console.warn("Feed falhou:", f.nome, e.message); }
   }
-  if (!itens.length) return console.log("Notícias: nada novo, mantive o ficheiro anterior.");
+  if (!itens.length) console.log("Notícias: nenhuma entrada nova; vou verificar o arquivo existente.");
   itens.sort((a, b) => b.d - a.d);
   const unicosPorLink = new Map();
   itens.forEach((item) => {
@@ -342,13 +347,13 @@ async function noticias() {
     const previousSummary = previous.summary || previous.resumo || "";
     const previousImage = previous.image || previous.imagem || "";
     item.image = item.image || (/^https:\/\//i.test(previousImage) ? previousImage : "");
-    if (item.aiProcessed || previous.aiProcessed === true) {
+    if (previous.reescritoPorIA === true) {
       item.t = previousTitle || item.t;
       item.resumo = previousSummary || item.resumo;
-      item.aiProcessed = true;
+      item.reescritoPorIA = true;
     } else {
       item.resumo = item.resumo || previousSummary;
-      item.aiProcessed = false;
+      item.reescritoPorIA = false;
     }
     if (!item.d) {
       const previousDate = previous.date || previous.d || "";
@@ -365,25 +370,6 @@ async function noticias() {
       item.resumo = item.resumo || detalhes.summary;
     }
   }));
-
-  let geminiUnavailable = !GEMINI_API_KEY;
-  if (geminiUnavailable) console.warn("GEMINI_API_KEY não definida; vou manter os textos originais.");
-  for (const item of recentes) {
-    if (item.aiProcessed) continue;
-    if (geminiUnavailable) {
-      item.aiProcessed = false;
-      continue;
-    }
-    const rewritten = await reescreverEditorial(item.t, item.resumo, item.u);
-    if (!rewritten) {
-      geminiUnavailable = true;
-      item.aiProcessed = false;
-      continue;
-    }
-    item.t = rewritten.titulo;
-    item.resumo = rewritten.resumo;
-    item.aiProcessed = true;
-  }
 
   const canonicalRecord = (item) => {
     if (!item || typeof item !== "object") return null;
@@ -403,7 +389,7 @@ async function noticias() {
       image: typeof image === "string" && /^https:\/\//i.test(image) ? image : "",
       tipo: item.tipo === "video" || item.type === "video" || videoId ? "video" : "noticia",
       videoId,
-      aiProcessed: item.aiProcessed === true,
+      reescritoPorIA: item.reescritoPorIA === true,
     };
   };
   const arquivoPorLink = new Map();
@@ -417,7 +403,7 @@ async function noticias() {
       image: item.image,
       tipo: item.tipo,
       videoId: item.videoId,
-      aiProcessed: item.aiProcessed === true,
+      reescritoPorIA: item.reescritoPorIA === true,
     });
     if (record) arquivoPorLink.set(record.link, record);
   });
@@ -425,7 +411,26 @@ async function noticias() {
     const record = canonicalRecord(item);
     if (record && !arquivoPorLink.has(record.link)) arquivoPorLink.set(record.link, record);
   });
-  const arquivo = Array.from(arquivoPorLink.values())
+
+  const registros = Array.from(arquivoPorLink.values());
+  const pendentes = registros.filter((item) => item.reescritoPorIA !== true).slice(0, GEMINI_MAX_PER_RUN);
+  let reescritos = 0;
+  let pedidosGemini = 0;
+  if (GEMINI_API_KEY) {
+    for (const item of pendentes) {
+      if (pedidosGemini > 0) await new Promise((resolve) => setTimeout(resolve, GEMINI_INTERVAL_MS));
+      pedidosGemini++;
+      const rewritten = await reescreverEditorial(item.title, item.summary, item.link);
+      if (!rewritten) break;
+      item.title = rewritten.titulo;
+      item.summary = rewritten.resumo;
+      item.reescritoPorIA = true;
+      reescritos++;
+    }
+  }
+  console.log("[Gemini] Reescritos nesta execução: " + reescritos + "/" + pendentes.length);
+
+  const arquivo = registros
     .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
     .slice(0, 200);
   await gravar("news.json", arquivo);
