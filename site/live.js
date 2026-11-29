@@ -121,6 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let redFlagResumeTime = null;
   let pontosCircuitoSvg = [];
   let openF1FallbackAllowed = false;
+  let openF1Unauthorized = false;
   const radioDriverProfileFallbacks = {
     "41": {
       code: "LIN",
@@ -647,6 +648,7 @@ document.addEventListener("DOMContentLoaded", function () {
   async function atualizarLiveTiming() {
     if (liveTimingRequestAtiva) return;
     liveTimingRequestAtiva = true;
+    openF1FallbackAllowed = false;
     try {
       let payload = null;
       try {
@@ -657,11 +659,6 @@ document.addEventListener("DOMContentLoaded", function () {
       } catch (erro) {
         console.error("Erro no Worker de live timing:", erro);
         openF1FallbackAllowed = true;
-      }
-      if (payload) {
-        openF1FallbackAllowed = payload.source === "openf1-fallback"
-          || payload.source === "unavailable"
-          || payload.active === false;
       }
 
       if (payload?.source === "f1-live") {
@@ -710,6 +707,15 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
+      if (payload?.source === "unavailable") {
+        sessaoEmDireto = false;
+        renderizarClassificacao([]);
+        atualizarDadosRastreador("fallback", []);
+        renderizarMensagensLive([], "OPENF1");
+        atualizarEstadoLiveTiming("unavailable", "A aguardar dados do Live Timing da F1.");
+        return;
+      }
+
       const classificacaoLive = payload ? normalizarWorkerClassificacao(payload) : null;
       const radioWorker = payload ? normalizarRadioWorker(payload.radio) : [];
       const driversWorker = payload?.drivers?.Drivers || payload?.drivers?.drivers || payload?.drivers || {};
@@ -740,11 +746,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      const podeUsarFallbackOpenF1 = !payload
-        || payload.ok !== true
-        || payload.active === false
-        || payload.source === "unavailable";
-      if (!podeUsarFallbackOpenF1) {
+      if (!openF1FallbackAllowed) {
         atualizarEstadoLiveTiming(
           "unavailable",
           "Sessão F1 identificada · à espera dos feeds oficiais"
@@ -1361,16 +1363,18 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function pedirJsonOpenF1(caminho) {
-    if (!openF1FallbackAllowed) return null;
+    if (!openF1FallbackAllowed || openF1Unauthorized) return null;
     try {
       const agora = Date.now();
       const inicioPedido = Math.max(agora, openF1NextRequestAt);
       openF1NextRequestAt = inicioPedido + 450;
       const espera = inicioPedido - agora;
       if (espera > 0) await new Promise(resolve => setTimeout(resolve, espera));
+      if (!openF1FallbackAllowed || openF1Unauthorized) return null;
 
       const resp = await fetch(`${OPENF1_WORKER_BASE}${caminho}`);
       if (!resp.ok) {
+        if (resp.status === 401 || resp.status === 403) openF1Unauthorized = true;
         console.warn(`OpenF1 via Worker respondeu com HTTP ${resp.status} (${caminho}).`);
         return null;
       }
