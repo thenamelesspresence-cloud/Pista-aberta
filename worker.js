@@ -8,6 +8,9 @@ const CORS_HEADERS = {
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
 const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
+const OPENF1_HISTORICAL_CACHE_TTL = 3600;
+const OPENF1_RETRY_DELAY_MS = 600;
+const OPENF1_MAX_RETRIES = 2;
 const OPENF1_PROXY_ENDPOINTS = new Set([
   "sessions",
   "weather",
@@ -30,12 +33,13 @@ const FEED_FILES = {
   radio: { name: "TeamRadio", extensions: [".z.jsonStream", ".jsonStream", ".json"] }
 };
 
-function respond(body, status = 200) {
+function respond(body, status = 200, headers = {}) {
   return new Response(body, {
     status,
     headers: {
       ...CORS_HEADERS,
-      "Content-Type": "application/json; charset=utf-8"
+      "Content-Type": "application/json; charset=utf-8",
+      ...headers
     }
   });
 }
@@ -186,12 +190,44 @@ async function fetchF1Feed(baseUrl, fileName, acumularHistoricoRadio = false) {
   return streamFeed && Object.keys(streamFeed).length ? streamFeed : {};
 }
 
+function openF1CacheTtl(url) {
+  const parsedUrl = new URL(url);
+  const endpoint = parsedUrl.pathname.split("/").pop();
+  const sessionKey = parsedUrl.searchParams.get("session_key");
+  const isHistoricalSessionList = endpoint === "sessions"
+    && (parsedUrl.searchParams.has("year") || (sessionKey && sessionKey !== "latest"));
+  const isHistoricalFeed = OPENF1_PROXY_ENDPOINTS.has(endpoint)
+    && endpoint !== "sessions"
+    && sessionKey
+    && sessionKey !== "latest";
+  return isHistoricalSessionList || isHistoricalFeed
+    ? OPENF1_HISTORICAL_CACHE_TTL
+    : 10;
+}
+
+async function fetchOpenF1Safe(url) {
+  const cacheTtl = openF1CacheTtl(url);
+  for (let attempt = 0; attempt <= OPENF1_MAX_RETRIES; attempt += 1) {
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json" },
+      cf: {
+        cacheTtl,
+        cacheEverything: true,
+        cacheTtlByStatus: {
+          "200-299": cacheTtl,
+          "400-499": 0,
+          "500-599": 0
+        }
+      }
+    });
+    if (response.status !== 429 || attempt === OPENF1_MAX_RETRIES) return response;
+    await new Promise(resolve => setTimeout(resolve, OPENF1_RETRY_DELAY_MS));
+  }
+}
+
 async function fetchOpenF1Array(path) {
   try {
-    const response = await fetch(`${OPENF1_API_ORIGIN}${path}`, {
-      headers: { "Accept": "application/json" },
-      cf: { cacheTtl: 10, cacheEverything: true }
-    });
+    const response = await fetchOpenF1Safe(`${OPENF1_API_ORIGIN}${path}`);
     if (!response.ok) {
       console.warn(`OpenF1 ${path} respondeu com HTTP ${response.status}.`);
       return null;
@@ -280,9 +316,15 @@ async function obterCorridaOpenF1(sessionKey) {
     ["weather", "weather"],
     ["radio", "team_radio"]
   ];
-  const responses = await Promise.all(
-    endpoints.map(async ([key, endpoint]) => [key, await fetchOpenF1Array(`/${endpoint}${filtro}`)])
-  );
+  const responses = [];
+  const batchSize = 2;
+  for (let inicio = 0; inicio < endpoints.length; inicio += batchSize) {
+    if (inicio > 0) await new Promise(resolve => setTimeout(resolve, 250));
+    const lote = endpoints.slice(inicio, inicio + batchSize);
+    responses.push(...await Promise.all(
+      lote.map(async ([key, endpoint]) => [key, await fetchOpenF1Array(`/${endpoint}${filtro}`)])
+    ));
+  }
   const data = Object.fromEntries(responses);
   const unavailableFeeds = endpoints
     .filter(([key]) => data[key] == null)
@@ -312,10 +354,7 @@ async function obterCorridaOpenF1(sessionKey) {
 async function proxyOpenF1(url, endpoint) {
   const upstreamUrl = `${OPENF1_API_ORIGIN}/${endpoint}${url.search}`;
   try {
-    const response = await fetch(upstreamUrl, {
-      headers: { "Accept": "application/json" },
-      cf: { cacheTtl: 10, cacheEverything: true }
-    });
+    const response = await fetchOpenF1Safe(upstreamUrl);
     const body = await response.text();
     const headers = new Headers(CORS_HEADERS);
     headers.set("Content-Type", response.headers.get("Content-Type") || "application/json; charset=utf-8");
@@ -569,7 +608,9 @@ export default {
         if (result.error) {
           return respond(JSON.stringify({ ok: false, error: result.error }), result.status);
         }
-        return respond(JSON.stringify({ ok: true, races: result.races }));
+        return respond(JSON.stringify({ ok: true, races: result.races }), 200, {
+          "Cache-Control": "public, max-age=3600"
+        });
       }
 
       if (url.pathname === "/f1-live") {
@@ -577,7 +618,9 @@ export default {
         if (race.error) {
           return respond(JSON.stringify({ ok: false, error: race.error }), race.status);
         }
-        return respond(JSON.stringify(race));
+        return respond(JSON.stringify(race), 200, {
+          "Cache-Control": "public, max-age=3600"
+        });
       }
 
       if (url.pathname !== "/" && url.pathname !== "") {

@@ -147,11 +147,19 @@ document.addEventListener("DOMContentLoaded", function () {
   let replayFrame = 0;
   let replayLastPanelSecond = -1;
   let locationGeneration = 0;
+  const raceListCache = new Map();
+  const raceListRequests = new Map();
+  const replayRaceCache = new Map();
+  const replayRaceRequests = new Map();
+  const locationRaceCache = new Map();
+  const circuitGeojsonCache = new Map();
+  const circuitGeojsonRequests = new Map();
   let locationWindows = new Map();
   let locationWindowRequests = new Map();
   let locationWindowFailures = new Map();
   let locationRequestTimer = null;
   let locationBoundsGps = null;
+  let raceListGeneration = 0;
   let focusedTrackerDriver = "";
   let trackerPositionsAreSvg = false;
   let raceListYear = new Date().getFullYear();
@@ -702,13 +710,14 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function atualizarLiveTiming() {
+    if (replayData || selectedRaceKey) return;
     if (liveTimingRequestAtiva) return;
     liveTimingRequestAtiva = true;
     openF1FallbackAllowed = false;
     try {
       let payload = null;
       try {
-        const resposta = await fetch(F1_LIVE_URL, { cache: "no-store" });
+        const resposta = await fetch(F1_LIVE_URL);
         if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}`);
         payload = await resposta.json();
         if (!payload || payload.ok !== true) throw new Error("Resposta inválida do Worker de live timing");
@@ -716,6 +725,8 @@ document.addEventListener("DOMContentLoaded", function () {
         console.error("Erro no Worker de live timing:", erro);
         openF1FallbackAllowed = true;
       }
+
+      if (replayData || selectedRaceKey) return;
 
       if (payload?.source === "f1-live") {
         const classificacao = normalizarWorkerClassificacao(payload) || [];
@@ -1493,7 +1504,31 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  async function obterCorridasAno(ano) {
+    if (raceListCache.has(ano)) return raceListCache.get(ano);
+    let pedido = raceListRequests.get(ano);
+    if (!pedido) {
+      pedido = (async () => {
+        const resposta = await fetch(`${F1_RACES_URL}?year=${encodeURIComponent(ano)}`);
+        const payload = await resposta.json();
+        if (!resposta.ok || payload?.ok !== true) {
+          throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
+        }
+        const corridas = Array.isArray(payload.races) ? payload.races : [];
+        raceListCache.set(ano, corridas);
+        return corridas;
+      })();
+      raceListRequests.set(ano, pedido);
+    }
+    try {
+      return await pedido;
+    } finally {
+      if (raceListRequests.get(ano) === pedido) raceListRequests.delete(ano);
+    }
+  }
+
   async function carregarCorridasAno(ano) {
+    const generation = ++raceListGeneration;
     raceListYear = ano;
     raceYearTabs.querySelectorAll(".race-year-tab").forEach(tab => {
       tab.setAttribute("aria-selected", String(Number(tab.textContent) === ano));
@@ -1504,12 +1539,8 @@ document.addEventListener("DOMContentLoaded", function () {
     estado.textContent = `A carregar corridas de ${ano}...`;
     raceList.appendChild(estado);
     try {
-      const resposta = await fetch(`${F1_RACES_URL}?year=${encodeURIComponent(ano)}`);
-      const payload = await resposta.json();
-      if (!resposta.ok || payload?.ok !== true) {
-        throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
-      }
-      const corridas = Array.isArray(payload.races) ? payload.races : [];
+      const corridas = await obterCorridasAno(ano);
+      if (generation !== raceListGeneration) return;
       raceList.replaceChildren();
       if (!corridas.length) {
         estado.textContent = `Ainda não há corridas concluídas em ${ano}.`;
@@ -1538,6 +1569,7 @@ document.addEventListener("DOMContentLoaded", function () {
         raceList.appendChild(botao);
       });
     } catch (erro) {
+      if (generation !== raceListGeneration) return;
       console.error(`Não foi possível carregar as corridas de ${ano}.`, erro);
       estado.textContent = `Erro ao carregar corridas: ${erro.message}`;
       raceList.replaceChildren(estado);
@@ -1559,21 +1591,38 @@ document.addEventListener("DOMContentLoaded", function () {
     } : null;
   }
 
+  async function obterGeojsonCircuito(mapaId) {
+    if (circuitGeojsonCache.has(mapaId)) return circuitGeojsonCache.get(mapaId);
+    let pedido = circuitGeojsonRequests.get(mapaId);
+    if (!pedido) {
+      pedido = (async () => {
+        const resposta = await fetch(`${URL_MAPAS}${mapaId}.geojson`);
+        if (!resposta.ok) throw new Error(`Mapa respondeu com HTTP ${resposta.status}.`);
+        const geojson = await resposta.json();
+        circuitGeojsonCache.set(mapaId, geojson);
+        return geojson;
+      })();
+      circuitGeojsonRequests.set(mapaId, pedido);
+    }
+    try {
+      return await pedido;
+    } finally {
+      if (circuitGeojsonRequests.get(mapaId) === pedido) circuitGeojsonRequests.delete(mapaId);
+    }
+  }
+
   async function carregarMapaReplay(sessionInfo, locations, generation = locationGeneration) {
     if (generation !== locationGeneration) return;
     const circuito = obterCircuitoPorNome(sessionInfo);
     const mapaId = circuito && MAPA_CIRCUITOS[circuito.circuitId];
     if (mapaId) {
       try {
-        const resposta = await fetch(`${URL_MAPAS}${mapaId}.geojson`);
-        if (resposta.ok) {
-          const geojson = await resposta.json();
-          if (generation !== locationGeneration) return;
-          const feature = geojson.features?.at(0);
-          if (feature?.geometry?.coordinates?.length) {
-            desenharSvgCircuito(feature.geometry.coordinates, INFO_CIRCUITOS[circuito.circuitId]?.curvas, null);
-            return;
-          }
+        const geojson = await obterGeojsonCircuito(mapaId);
+        if (generation !== locationGeneration) return;
+        const feature = geojson.features?.at(0);
+        if (feature?.geometry?.coordinates?.length) {
+          desenharSvgCircuito(feature.geometry.coordinates, INFO_CIRCUITOS[circuito.circuitId]?.curvas, null);
+          return;
         }
       } catch (erro) {
         console.warn("Não foi possível carregar o mapa estático do circuito.", erro);
@@ -1872,14 +1921,22 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function carregarCorrida(sessionKey) {
+    const previousRaceKey = selectedRaceKey;
+    if (previousRaceKey && replayData) {
+      locationRaceCache.set(previousRaceKey, {
+        windows: new Map(locationWindows),
+        bounds: locationBoundsGps
+      });
+    }
     selectedRaceKey = String(sessionKey);
     const generation = ++locationGeneration;
-    locationWindows.clear();
-    locationWindowRequests.clear();
-    locationWindowFailures.clear();
+    const cachedLocation = locationRaceCache.get(selectedRaceKey);
+    locationWindows = cachedLocation ? new Map(cachedLocation.windows) : new Map();
+    locationWindowRequests = new Map();
+    locationWindowFailures = new Map();
     if (locationRequestTimer != null) clearTimeout(locationRequestTimer);
     locationRequestTimer = null;
-    locationBoundsGps = null;
+    locationBoundsGps = cachedLocation?.bounds || null;
     focusedTrackerDriver = "";
     replayLastPanelSecond = -1;
     replayPlaying = false;
@@ -1893,10 +1950,33 @@ document.addEventListener("DOMContentLoaded", function () {
     nomeSessao.textContent = "A carregar dados históricos OpenF1...";
     atualizarEstadoLiveTiming("unavailable", "A carregar dados históricos da corrida selecionada.");
     try {
-      const resposta = await fetch(`${F1_LIVE_URL}?session_key=${encodeURIComponent(selectedRaceKey)}`);
-      const payload = await resposta.json();
-      if (!resposta.ok || payload?.ok !== true || payload.source !== "openf1-replay") {
-        throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
+      const cacheKey = selectedRaceKey || "__latest__";
+      let payload = replayRaceCache.get(cacheKey);
+      if (!payload) {
+        let pedido = replayRaceRequests.get(cacheKey);
+        if (!pedido) {
+          const requestRaceKey = selectedRaceKey;
+          pedido = (async () => {
+            const url = requestRaceKey
+              ? `${F1_LIVE_URL}?session_key=${encodeURIComponent(requestRaceKey)}`
+              : F1_LIVE_URL;
+            const resposta = await fetch(url);
+            const respostaPayload = await resposta.json();
+            if (!resposta.ok || respostaPayload?.ok !== true || respostaPayload.source !== "openf1-replay") {
+              throw new Error(respostaPayload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
+            }
+            const resolvedKey = String(respostaPayload.sessionInfo?.sessionKey || requestRaceKey || "");
+            if (resolvedKey) replayRaceCache.set(resolvedKey, respostaPayload);
+            replayRaceCache.set(cacheKey, respostaPayload);
+            return respostaPayload;
+          })();
+          replayRaceRequests.set(cacheKey, pedido);
+        }
+        try {
+          payload = await pedido;
+        } finally {
+          if (replayRaceRequests.get(cacheKey) === pedido) replayRaceRequests.delete(cacheKey);
+        }
       }
       if (generation !== locationGeneration) return;
       replayData = payload;
@@ -1910,7 +1990,7 @@ document.addEventListener("DOMContentLoaded", function () {
         weather: ordenarEventos(openF1.weather),
         radio: ordenarEventos(openF1.radio)
       };
-      replayData.locationIndex = new Map();
+      replayData.locationIndex = indexarLocalizacoes([...locationWindows.values()].flat());
       replayStartMs = Date.parse(info.dateStart || info.date_start || "");
       replayEndMs = Date.parse(info.dateEnd || info.date_end || "");
       const latestEvent = Math.max(...Object.values(replayData.indexes)
@@ -2464,14 +2544,11 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       if (!resultado && MAPA_CIRCUITOS[circuitId]) {
-        const resp = await fetch(`${URL_MAPAS}${MAPA_CIRCUITOS[circuitId]}.geojson`);
-        if (resp.ok) {
-          const geojson = await resp.json();
-          const feature = geojson.features?.at(0);
-          if (feature?.geometry?.coordinates?.length) {
-            resultado = { coords: feature.geometry.coordinates, divisoesSetores: null };
-            curvas = curvas ?? feature.properties?.turns ?? null;
-          }
+        const geojson = await obterGeojsonCircuito(MAPA_CIRCUITOS[circuitId]);
+        const feature = geojson.features?.at(0);
+        if (feature?.geometry?.coordinates?.length) {
+          resultado = { coords: feature.geometry.coordinates, divisoesSetores: null };
+          curvas = curvas ?? feature.properties?.turns ?? null;
         }
       }
 
