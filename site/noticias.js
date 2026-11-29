@@ -359,6 +359,8 @@
       button.setAttribute("aria-pressed", String(Boolean(selectedDriver && selectedDriver.number === driver.number)));
       button.style.setProperty("--team-colour", /^#[0-9a-f]{6}$/i.test(driver.teamColour || "") ? driver.teamColour : "#E10600");
       var avatar = el("span", "driver-avatar");
+      var initials = el("span", "driver-initials", driver.acronym || "F1");
+      avatar.appendChild(initials);
       var imageUrl = /^https:\/\//i.test(driver.headshot || "") ? driver.headshot : "";
       if (imageUrl) {
         var image = document.createElement("img");
@@ -366,11 +368,11 @@
         image.alt = driverName(driver);
         image.loading = "lazy";
         image.addEventListener("error", function() {
-          if (image.parentNode) image.parentNode.replaceChild(el("span", "driver-initials", driver.acronym || "F1"), image);
+          image.style.display = "none";
+          avatar.classList.remove("has-photo");
         }, { once: true });
+        avatar.classList.add("has-photo");
         avatar.appendChild(image);
-      } else {
-        avatar.appendChild(el("span", "driver-initials", driver.acronym || "F1"));
       }
       button.appendChild(avatar);
       button.appendChild(el("span", "driver-name", driverName(driver)));
@@ -382,6 +384,10 @@
         currentPage = 1;
         renderDrivers(news);
         renderArchive(news);
+        var archiveSection = document.getElementById("archive-section");
+        if (archiveSection) {
+          archiveSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       });
       driverCarousel.appendChild(button);
     });

@@ -118,6 +118,16 @@ document.addEventListener("DOMContentLoaded", function () {
   let sectorFlagStates = {};
   let redFlagResumeTime = null;
   let pontosCircuitoSvg = [];
+  const radioDriverProfileFallbacks = {
+    "41": {
+      code: "LIN",
+      headshot: "https://media.formula1.com/image/upload/c_thumb,w_720,h_720,g_face/q_auto/v1740000001/common/f1/2026/racingbulls/arvlin01/2026racingbullsarvlin01right.webp"
+    },
+    "51": {
+      code: "CAM",
+      headshot: "https://media.formula1.com/image/upload/c_thumb,w_720,h_720,g_face/q_auto/v1740000001/common/f1/2026/haas/rafcam01/2026haasrafcam01right.webp"
+    }
+  };
   let radioItems = [];
   let radioWorkerDrivers = {};
   let radioOpenF1Drivers = [];
@@ -991,14 +1001,16 @@ document.addEventListener("DOMContentLoaded", function () {
   function obterPerfilRadio(numero) {
     const worker = radioWorkerDrivers[numero] || radioWorkerDrivers[Number(numero)] || {};
     const openF1 = radioOpenF1Drivers.find(piloto => String(piloto.driver_number) === String(numero)) || {};
-    const codigo = openF1.name_acronym || worker.Tla || worker.tla || "";
+    const local = radioDriverProfileFallbacks[String(numero)] || {};
+    const codigo = openF1.name_acronym || worker.Tla || worker.tla || local.code || "";
     const nome = openF1.full_name || openF1.broadcast_name || worker.FullName || worker.fullName || worker.RacingNumber || `Piloto ${numero}`;
+    const foto = local.headshot || openF1.headshot_url || worker.HeadshotUrl || worker.headshotUrl || "";
     return {
       code: codigo || String(numero),
       name: nome,
       team: openF1.team_name || worker.TeamName || worker.teamName || "Equipa",
       color: corSegura(openF1.team_colour || worker.TeamColour || worker.teamColour),
-      headshot: openF1.headshot_url || worker.HeadshotUrl || worker.headshotUrl || ""
+      headshot: /^https:\/\//i.test(foto) && !/\/(?:d_driver_fallback_image|fallback|placeholder|silhouette)\.(?:png|webp|jpe?g)(?:[?#].*)?$/i.test(foto) ? foto : ""
     };
   }
 
@@ -1050,14 +1062,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const avatar = document.createElement("span");
       avatar.className = "team-radio-avatar";
-      avatar.textContent = perfil.code;
+      const sigla = document.createElement("span");
+      sigla.className = "team-radio-avatar-code";
+      sigla.textContent = perfil.code;
+      avatar.appendChild(sigla);
       if (perfil.headshot) {
+        avatar.classList.add("has-photo");
         const imagem = document.createElement("img");
         imagem.src = perfil.headshot;
         imagem.alt = "";
         imagem.loading = "lazy";
         imagem.referrerPolicy = "no-referrer";
-        imagem.addEventListener("error", () => imagem.remove(), { once: true });
+        imagem.addEventListener("error", () => {
+          imagem.style.display = "none";
+          avatar.classList.remove("has-photo");
+        }, { once: true });
         avatar.appendChild(imagem);
       }
 
