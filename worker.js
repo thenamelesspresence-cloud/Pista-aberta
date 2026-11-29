@@ -120,6 +120,29 @@ async function decompressFeed(encoded) {
   return new Response(decompressedStream).text();
 }
 
+async function fetchF1Json(url) {
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: {
+      "User-Agent": "Mozilla/5.0",
+      "Accept": "application/json"
+    },
+    cf: { cacheTtl: 0, cacheEverything: false }
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} ao consultar ${url}`);
+  }
+
+  const raw = await response.text();
+  const clean = raw.replace(/^\uFEFF/, "").trim();
+  if (!clean) throw new Error(`Resposta vazia ao consultar ${url}`);
+  try {
+    return JSON.parse(clean);
+  } catch (error) {
+    throw new Error(`JSON inválido em ${url}: ${error.message}`);
+  }
+}
+
 async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio = false) {
   for (const extension of extensions) {
     try {
@@ -146,6 +169,23 @@ async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio =
     }
   }
   return {};
+}
+
+async function fetchF1Feed(baseUrl, fileName, acumularHistoricoRadio = false) {
+  const jsonUrl = new URL(`${fileName}.json`, baseUrl).href;
+  try {
+    return await fetchF1Json(jsonUrl);
+  } catch (error) {
+    console.warn(`Feed F1 ${fileName}.json indisponível: ${error.message}`);
+  }
+
+  const streamFeed = await fetchFeed(
+    baseUrl,
+    fileName,
+    [".z.jsonStream", ".jsonStream"],
+    acumularHistoricoRadio
+  );
+  return streamFeed && Object.keys(streamFeed).length ? streamFeed : {};
 }
 
 async function fetchOpenF1Array(path) {
@@ -343,20 +383,30 @@ function findSessionPath(homepage) {
 }
 
 async function obterSessionInfoF1() {
-  const response = await fetch(`${LIVE_TIMING_ORIGIN}/static/SessionInfo.json`, {
-    headers: {
-      "Accept": "application/json",
-      "Origin": "https://www.formula1.com",
-      "Referer": "https://www.formula1.com/",
-      "User-Agent": "Mozilla/5.0 (compatible; PistaAbertaLive/1.0)"
-    },
-    cache: "no-store",
-    cf: { cacheTtl: 0, cacheEverything: false }
-  });
-  if (!response.ok) throw new Error(`SessionInfo respondeu com HTTP ${response.status}`);
-  const info = parseFeed(await response.text());
+  const info = await fetchF1Json(`${LIVE_TIMING_ORIGIN}/static/SessionInfo.json`);
   if (!info?.Path) throw new Error("SessionInfo não contém o caminho da sessão.");
   return info;
+}
+
+function construirBaseUrlSessao(path) {
+  const rawPath = String(path || "").trim().replace(/\\/g, "/");
+  if (!rawPath) throw new Error("SessionInfo não contém o caminho da sessão.");
+
+  let pathname = rawPath;
+  if (/^https?:\/\//i.test(rawPath)) {
+    const url = new URL(rawPath);
+    if (url.hostname !== "livetiming.formula1.com") {
+      throw new Error("SessionInfo devolveu um domínio de sessão inválido.");
+    }
+    pathname = url.pathname;
+  }
+
+  const cleanPath = pathname
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/^static\//i, "");
+  if (!cleanPath) throw new Error("SessionInfo devolveu um caminho de sessão inválido.");
+
+  return new URL(`/static/${cleanPath}/`, LIVE_TIMING_ORIGIN).href;
 }
 
 function sessaoF1Ativa(info) {
@@ -370,24 +420,18 @@ async function obterPayloadF1Live() {
     info = await obterSessionInfoF1();
   } catch (error) {
     console.warn("Não foi possível obter SessionInfo da F1.", error);
-    return null;
+    return { debugError: error instanceof Error ? error.message : String(error) };
   }
   if (!sessaoF1Ativa(info)) return null;
 
-  const sessionUrl = new URL(info.Path, `${LIVE_TIMING_ORIGIN}/static/`);
-  if (sessionUrl.hostname !== "livetiming.formula1.com") {
-    throw new Error("SessionInfo devolveu um domínio de sessão inválido.");
-  }
-  const baseUrl = sessionUrl.href.endsWith("/") ? sessionUrl.href : `${sessionUrl.href}/`;
+  const baseUrl = construirBaseUrlSessao(info.Path);
   const feeds = await Promise.all(
     Object.entries(FEED_FILES).map(async ([key, feed]) => [
       key,
-      await fetchFeed(baseUrl, feed.name, feed.extensions, key === "radio")
+      await fetchF1Feed(baseUrl, feed.name, key === "radio")
     ])
   );
   const data = Object.fromEntries(feeds);
-  const hasData = Object.values(data).some(feed => feed && Object.keys(feed).length > 0);
-  if (!hasData) return null;
 
   return {
     ok: true,
@@ -513,7 +557,13 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === "/f1-live") {
         const livePayload = await obterPayloadF1Live();
-        return respond(JSON.stringify(livePayload || await obterFallbackUltimaSessaoOpenF1()));
+        if (livePayload?.source === "f1-live") {
+          return respond(JSON.stringify(livePayload));
+        }
+
+        const fallback = await obterFallbackUltimaSessaoOpenF1();
+        if (livePayload?.debugError) fallback.debugError = livePayload.debugError;
+        return respond(JSON.stringify(fallback));
       }
 
       if (url.pathname !== "/" && url.pathname !== "") {
