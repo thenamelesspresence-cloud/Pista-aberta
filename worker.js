@@ -21,9 +21,11 @@ const OPENF1_PROXY_ENDPOINTS = new Set([
 const FEED_FILES = {
   timingData: { name: "TimingData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   timingAppData: { name: "TimingAppData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  trackStatus: { name: "TrackStatus", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   drivers: { name: "DriverList", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   messages: { name: "RaceControlMessages", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
-  position: { name: "Position", extensions: [".z.jsonStream", ".jsonStream"] },
+  weather: { name: "WeatherData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  position: { name: "Position", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   radio: { name: "TeamRadio", extensions: [".z.jsonStream", ".jsonStream", ".json"] }
 };
 
@@ -121,10 +123,19 @@ async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio =
   for (const extension of extensions) {
     try {
       const response = await fetch(`${baseUrl}${fileName}${extension}`, {
-        headers: { "User-Agent": "Pista Aberta Live Timing" },
+        headers: {
+          "Accept": "application/json, text/plain, */*",
+          "Origin": "https://www.formula1.com",
+          "Referer": "https://www.formula1.com/",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36"
+        },
+        cache: "no-store",
         cf: { cacheTtl: 0, cacheEverything: false }
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) return {};
+        continue;
+      }
       const body = await response.text();
       const text = extension === ".z.jsonStream" ? await decompressFeed(body) : body;
       const data = parseFeed(text, acumularHistoricoRadio);
@@ -222,6 +233,67 @@ function normalizarPosicoes(feed) {
   return posicoes;
 }
 
+function normalizarMensagens(feed) {
+  const mensagens = feed?.Messages || feed?.messages || feed;
+  if (Array.isArray(mensagens)) return mensagens;
+  return mensagens && typeof mensagens === "object" ? Object.values(mensagens) : [];
+}
+
+function normalizarEstadoTrackStatus(feed) {
+  const estado = feed?.TrackStatus || feed?.trackStatus || feed || {};
+  const code = String(estado.Status ?? estado.status ?? estado.Value ?? estado.value ?? "").trim();
+  const message = String(estado.Message ?? estado.message ?? "").trim();
+  const text = `${code} ${message}`.toUpperCase().replace(/[_-]+/g, " ");
+  let state = null;
+  if (/\bRED\b/.test(text) || code === "5") state = "red";
+  else if (code === "6" || /VSC|VIRTUAL SAFETY CAR/.test(text) && !/ENDING|ENDED|CLEAR/.test(text)) state = "vsc";
+  else if (code === "4" || /SAFETY ?CAR|SC DEPLOYED/.test(text) && !/ENDING|ENDED|CLEAR/.test(text)) state = "sc";
+  else if (/YELLOW/.test(text) || code === "2") state = "yellow";
+  else if (/GREEN|ALL CLEAR|TRACK CLEAR|VSC ENDING/.test(text) || ["1", "3", "7"].includes(code)) state = "green";
+  return { code, message, state };
+}
+
+function normalizarMeteorologia(feed) {
+  const root = feed?.WeatherData || feed?.weatherData || feed?.weather || feed || {};
+  const entries = root.Entries || root.entries;
+  const weather = root.Current || root.current
+    || (Array.isArray(entries) ? entries.at(-1) : entries && typeof entries === "object" ? Object.values(entries).at(-1) : null)
+    || root;
+  const valor = value => value && typeof value === "object" ? value.Value ?? value.value ?? null : value;
+  const numero = value => {
+    const raw = valor(value);
+    if (raw == null || raw === "") return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  return {
+    air_temperature: numero(weather.AirTemp ?? weather.air_temperature ?? weather.airTemperature),
+    track_temperature: numero(weather.TrackTemp ?? weather.track_temperature ?? weather.trackTemperature),
+    humidity: numero(weather.Humidity ?? weather.humidity),
+    rainfall: numero(weather.Rainfall ?? weather.rainfall),
+    wind_speed: numero(weather.WindSpeed ?? weather.wind_speed ?? weather.windSpeed),
+    wind_direction: numero(weather.WindDirection ?? weather.wind_direction ?? weather.windDirection)
+  };
+}
+
+function normalizarStintsTimingApp(feed) {
+  const linhas = feed?.Lines || feed?.lines || {};
+  return Object.entries(linhas).flatMap(([numero, linha]) => {
+    const stints = linha?.Stints || linha?.stints || [];
+    const entradas = Array.isArray(stints)
+      ? stints.map((stint, index) => [String(index), stint])
+      : Object.entries(stints).sort(([a], [b]) => Number(a) - Number(b));
+    return entradas.map(([index, stint]) => ({
+      driver_number: String(numero),
+      stint_number: Number(stint?.StintNumber ?? stint?.stint_number ?? Number(index) + 1),
+      lap_start: Number(stint?.StartLaps ?? stint?.start_laps ?? stint?.lap_start ?? 0),
+      tyre_age_at_start: Number(stint?.TyreAgeAtStart ?? stint?.tyre_age_at_start ?? 0),
+      total_laps: Number(stint?.TotalLaps ?? stint?.total_laps),
+      compound: stint?.Compound || stint?.compound || ""
+    })).filter(stint => Number.isFinite(stint.stint_number));
+  });
+}
+
 function normalizarRadio(feed, session) {
   const capturas = obterCapturasRadio(feed)
     .filter(entry => entry && typeof entry === "object")
@@ -269,6 +341,139 @@ function findSessionPath(homepage) {
   return null;
 }
 
+async function obterSessionInfoF1() {
+  const response = await fetch(`${LIVE_TIMING_ORIGIN}/static/SessionInfo.json`, {
+    headers: {
+      "Accept": "application/json",
+      "Origin": "https://www.formula1.com",
+      "Referer": "https://www.formula1.com/",
+      "User-Agent": "Mozilla/5.0 (compatible; PistaAbertaLive/1.0)"
+    },
+    cache: "no-store",
+    cf: { cacheTtl: 0, cacheEverything: false }
+  });
+  if (!response.ok) throw new Error(`SessionInfo respondeu com HTTP ${response.status}`);
+  const info = parseFeed(await response.text());
+  if (!info?.Path) throw new Error("SessionInfo não contém o caminho da sessão.");
+  return info;
+}
+
+function sessaoF1Ativa(info) {
+  const status = String(info?.SessionStatus || info?.sessionStatus || "").toLowerCase();
+  return ["started", "active", "live", "running"].includes(status);
+}
+
+async function obterPayloadF1Live() {
+  let info;
+  try {
+    info = await obterSessionInfoF1();
+  } catch (error) {
+    console.warn("Não foi possível obter SessionInfo da F1.", error);
+    return null;
+  }
+  if (!sessaoF1Ativa(info)) return null;
+
+  const sessionUrl = new URL(info.Path, `${LIVE_TIMING_ORIGIN}/static/`);
+  if (sessionUrl.hostname !== "livetiming.formula1.com") {
+    throw new Error("SessionInfo devolveu um domínio de sessão inválido.");
+  }
+  const baseUrl = sessionUrl.href.endsWith("/") ? sessionUrl.href : `${sessionUrl.href}/`;
+  const feeds = await Promise.all(
+    Object.entries(FEED_FILES).map(async ([key, feed]) => [
+      key,
+      await fetchFeed(baseUrl, feed.name, feed.extensions, key === "radio")
+    ])
+  );
+  const data = Object.fromEntries(feeds);
+  const hasData = Object.values(data).some(feed => feed && Object.keys(feed).length > 0);
+  if (!hasData) return null;
+
+  return {
+    ok: true,
+    source: "f1-live",
+    active: true,
+    sessionInfo: {
+      path: info.Path,
+      status: info.SessionStatus || info.sessionStatus || "",
+      name: info.Name || info.name || ""
+    },
+    drivers: data.drivers,
+    timing: {
+      data: data.timingData,
+      app: data.timingAppData
+    },
+    trackStatus: normalizarEstadoTrackStatus(data.trackStatus),
+    messages: normalizarMensagens(data.messages),
+    position: normalizarPosicoes(data.position),
+    weather: normalizarMeteorologia(data.weather),
+    openF1: {
+      stints: normalizarStintsTimingApp(data.timingAppData),
+      laps: []
+    },
+    estimatedResumeTime: null,
+    radio: normalizarRadio(data.radio, baseUrl)
+  };
+}
+
+async function obterFallbackUltimaSessaoOpenF1() {
+  const agora = Date.now();
+  let sessao = null;
+  for (const ano of [new Date(agora).getFullYear(), new Date(agora).getFullYear() - 1, new Date(agora).getFullYear() - 2]) {
+    const sessoes = await fetchOpenF1Array(`/sessions?year=${ano}`);
+    sessao = (sessoes || [])
+      .filter(item => item.session_key != null && item.date_end && Date.parse(item.date_end) <= agora)
+      .sort((a, b) => Date.parse(b.date_end) - Date.parse(a.date_end))[0] || null;
+    if (sessao) break;
+  }
+  if (!sessao) {
+    return {
+      ok: true,
+      source: "unavailable",
+      active: false,
+      openF1: { positions: [], stints: [], drivers: [], laps: [], messages: [], weather: [] },
+      radio: []
+    };
+  }
+
+  const sessionKey = String(sessao.session_key);
+  const filtro = `?session_key=${encodeURIComponent(sessionKey)}`;
+  const [positions, stints, drivers, laps, messages, weather, radio] = await Promise.all([
+    fetchOpenF1Array(`/position${filtro}`),
+    fetchOpenF1Array(`/stints${filtro}`),
+    fetchOpenF1Array(`/drivers${filtro}`),
+    fetchOpenF1Array(`/laps${filtro}`),
+    fetchOpenF1Array(`/race_control${filtro}`),
+    fetchOpenF1Array(`/weather${filtro}`),
+    fetchOpenF1Array(`/team_radio${filtro}`)
+  ]);
+  return {
+    ok: true,
+    source: "openf1-fallback",
+    active: false,
+    sessionInfo: {
+      sessionKey,
+      name: sessao.session_name || sessao.session_type || "",
+      dateEnd: sessao.date_end
+    },
+    timing: { data: {}, app: {} },
+    drivers: {},
+    trackStatus: null,
+    messages: messages || [],
+    position: {},
+    weather: weather?.at(-1) || null,
+    openF1: {
+      positions: positions || [],
+      stints: stints || [],
+      drivers: drivers || [],
+      laps: laps || [],
+      messages: messages || [],
+      weather: weather || [],
+      sessionKey
+    },
+    radio: radio || []
+  };
+}
+
 async function loadSessionPath() {
   try {
     const response = await fetch("https://formula1.com", {
@@ -305,6 +510,11 @@ export default {
 
     try {
       const url = new URL(request.url);
+      if (url.pathname === "/f1-live") {
+        const livePayload = await obterPayloadF1Live();
+        return respond(JSON.stringify(livePayload || await obterFallbackUltimaSessaoOpenF1()));
+      }
+
       if (url.pathname !== "/" && url.pathname !== "") {
         const match = url.pathname.match(/^\/v1\/([a-z_]+)\/?$/);
         const endpoint = match?.[1];

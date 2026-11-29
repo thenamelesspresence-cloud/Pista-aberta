@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const URL_METEO = "https://api.open-meteo.com/v1/forecast";
   const URL_MAPAS = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/";
   const WORKER_URL = "https://f1-live.thenamelesspresence.workers.dev";
+  const F1_LIVE_URL = `${WORKER_URL}/f1-live`;
   const OPENF1_WORKER_BASE = `${WORKER_URL}/v1`;
 
   const INFO_CIRCUITOS = {
@@ -106,6 +107,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let panZoomLigado = false;
   let sessaoEmDireto = false;
   let liveTimingRequestAtiva = false;
+  let meteoLiveRecebida = false;
   let openF1FallbackCache = null;
   let openF1FallbackAttemptedAt = 0;
   let openF1NextRequestAt = 0;
@@ -153,7 +155,8 @@ document.addEventListener("DOMContentLoaded", function () {
   function obterStintsTiming(payload, driverNumber) {
     const linhas = payload?.timing?.app?.Lines || payload?.timing?.app?.lines || {};
     const stints = linhas[driverNumber]?.Stints || linhas[driverNumber]?.stints || [];
-    return Array.isArray(stints) && stints.length ? stints[stints.length - 1] : null;
+    const lista = Array.isArray(stints) ? stints : Object.values(stints);
+    return lista.length ? lista[lista.length - 1] : null;
   }
 
   function obterComposto(compound) {
@@ -305,8 +308,24 @@ document.addEventListener("DOMContentLoaded", function () {
     redFlagResume.textContent = `Reinício previsto às ${String(redFlagResumeTime)}`;
   }
 
-  function atualizarHUDPista(mensagens, fonte, estimatedResumeTime) {
-    raceControlState = mensagens.map(inferirEstadoPista).find(Boolean) || "green";
+  function estadoTrackStatus(statusPista) {
+    if (!statusPista) return null;
+    const estado = String(statusPista.state || "").toLowerCase();
+    if (["green", "yellow", "sc", "vsc", "red"].includes(estado)) return estado;
+
+    const codigo = String(statusPista.code ?? statusPista.Status ?? statusPista.status ?? "");
+    const texto = String(statusPista.message ?? statusPista.Message ?? "").toUpperCase();
+    if (codigo === "1" || /ALL CLEAR|TRACK CLEAR/.test(texto)) return "green";
+    if (codigo === "2" || /YELLOW/.test(texto)) return "yellow";
+    if (codigo === "4" || /SAFETY CAR|SC DEPLOYED/.test(texto)) return "sc";
+    if (codigo === "5" || /\bRED\b/.test(texto)) return "red";
+    if (codigo === "6" || /VSC|VIRTUAL SAFETY CAR/.test(texto)) return "vsc";
+    if (codigo === "7" || /VSC ENDING|VSC ENDED/.test(texto)) return "green";
+    return null;
+  }
+
+  function atualizarHUDPista(mensagens, fonte, estimatedResumeTime, statusPista = null) {
+    raceControlState = estadoTrackStatus(statusPista) || mensagens.map(inferirEstadoPista).find(Boolean) || "green";
     sectorFlagStates = obterEstadoSetores(mensagens);
     redFlagResumeTime = estimatedResumeTime ?? null;
     const rotulos = {
@@ -404,14 +423,14 @@ document.addEventListener("DOMContentLoaded", function () {
     grupoSafetyCar.appendChild(badge);
   }
 
-  function renderizarMensagensLive(feed, fonte = "RACE CONTROL", estimatedResumeTime = null) {
+  function renderizarMensagensLive(feed, fonte = "RACE CONTROL", estimatedResumeTime = null, statusPista = null) {
     const mensagens = Array.isArray(feed)
       ? [...feed]
         .sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
         .slice(-15)
         .reverse()
       : [];
-    atualizarHUDPista(mensagens, fonte, estimatedResumeTime);
+    atualizarHUDPista(mensagens, fonte, estimatedResumeTime, statusPista);
     liveControlMessages.replaceChildren();
 
     if (!mensagens.length) {
@@ -491,7 +510,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const voltaAtual = voltas.get(String(numero))?.lap_number
           ?? valorFeed(dados.NumberOfLaps ?? dados.CurrentLap ?? dados.LapNumber);
         const dadosPneu = calcularDadosPneu(stint, voltaAtual);
-        const posicao = dados.ShowPosition || dados.Position;
+        const posicao = valorFeed(dados.ShowPosition ?? dados.Position);
         const intervalo = valorFeed(dados.IntervalToPositionAhead);
         const gap = intervalo || valorFeed(dados.GapToLeader) || (String(posicao) === "1" ? "Líder" : "—");
         return {
@@ -541,10 +560,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!stint) return { tyreAge: null, pitStops: null };
     const numeroStint = numeroDisponivel(stint.stint_number);
     const pitStops = numeroStint == null ? null : Math.max(0, numeroStint - 1);
+    const voltasNoStint = numeroDisponivel(stint.total_laps ?? stint.TotalLaps);
     const volta = numeroDisponivel(voltaAtual);
     const voltaInicio = numeroDisponivel(stint.lap_start);
     const idadeInicial = numeroDisponivel(stint.tyre_age_at_start) ?? 0;
-    const tyreAge = volta != null && voltaInicio != null
+    const tyreAge = voltasNoStint != null
+      ? Math.max(0, voltasNoStint)
+      : volta != null && voltaInicio != null
       ? Math.max(0, (volta - voltaInicio) + idadeInicial)
       : null;
     return { tyreAge, pitStops };
@@ -627,12 +649,58 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       let payload = null;
       try {
-        const resposta = await fetch(WORKER_URL, { cache: "no-store" });
+        const resposta = await fetch(F1_LIVE_URL, { cache: "no-store" });
         if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}`);
         payload = await resposta.json();
         if (!payload || payload.ok !== true) throw new Error("Resposta inválida do Worker de live timing");
       } catch (erro) {
         console.error("Erro no Worker de live timing:", erro);
+      }
+
+      if (payload?.source === "f1-live") {
+        const classificacao = normalizarWorkerClassificacao(payload) || [];
+        const driversWorker = payload?.drivers?.Drivers || payload?.drivers?.drivers || payload?.drivers || {};
+        const radioWorker = normalizarRadioWorker(payload.radio);
+        renderizarClassificacao(classificacao);
+
+        const posicoesWorker = { ...(payload.position || {}) };
+        const safetyCarPosition = payload.safetyCarPosition?.Position || payload.safetyCarPosition
+          || payload.safety_car_position?.Position || payload.safety_car_position;
+        if (safetyCarPosition && Number.isFinite(Number(safetyCarPosition.X ?? safetyCarPosition.x))
+          && Number.isFinite(Number(safetyCarPosition.Y ?? safetyCarPosition.y))) {
+          posicoesWorker.__safety_car__ = {
+            X: Number(safetyCarPosition.X ?? safetyCarPosition.x),
+            Y: Number(safetyCarPosition.Y ?? safetyCarPosition.y)
+          };
+        }
+        atualizarDadosRastreador("live", classificacao, posicoesWorker);
+        renderizarMensagensLive(
+          payload.messages?.Messages || payload.messages?.messages || payload.messages,
+          "F1 LIVE",
+          payload.estimatedResumeTime ?? payload.estimated_resume_time,
+          payload.trackStatus
+        );
+        atualizarMeteorologiaLive(payload.weather);
+        await atualizarConsolaRadio("worker", radioWorker.length ? payload.radio : [], driversWorker);
+        sessaoEmDireto = true;
+        const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        atualizarEstadoLiveTiming("live", `F1 Live Timing · atualizado às ${hora} · próxima atualização em 4 s`);
+        return;
+      }
+
+      if (payload?.source === "openf1-fallback") {
+        const fallback = payload.openF1 || {};
+        const classificacaoFallback = normalizarOpenF1Classificacao(fallback);
+        const nomeSessao = payload.sessionInfo?.name ? ` · ${payload.sessionInfo.name}` : "";
+        renderizarClassificacao(classificacaoFallback);
+        atualizarDadosRastreador("fallback", classificacaoFallback);
+        renderizarMensagensLive(fallback.messages || payload.messages, "OPENF1");
+        atualizarMeteorologiaLive(payload.weather || fallback.weather);
+        await atualizarConsolaRadio("openf1", payload.radio || [], {}, fallback.drivers || [], nomeSessao);
+        sessaoEmDireto = false;
+        const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        atualizarEstadoLiveTiming("fallback", `Última sessão concluída OpenF1${nomeSessao} · verificação às ${hora}`);
+        return;
       }
 
       const classificacaoLive = payload ? normalizarWorkerClassificacao(payload) : null;
@@ -1740,7 +1808,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const resp = await fetch(url);
       if (!resp.ok) return;
       const data = await resp.json();
-      if (data.current) {
+      if (data.current && !meteoLiveRecebida) {
         atualizarTemperatura(tempAr, tempArBar, data.current.temperature_2m, -10, 50);
         atualizarHumidade(data.current.relative_humidity_2m);
         atualizarChuva(data.current.precipitation);
@@ -1789,23 +1857,35 @@ document.addEventListener("DOMContentLoaded", function () {
     windDirectionCaption.textContent = `${pontoCardeal} / ${Math.round(graus)}°`;
   }
 
+  function atualizarMeteorologiaLive(feed) {
+    const registos = Array.isArray(feed) ? feed : feed && typeof feed === "object" ? [feed] : [];
+    const weather = registos.at(-1);
+    if (!weather) return false;
+
+    const airTemperature = weather.air_temperature ?? weather.AirTemp ?? weather.airTemperature;
+    const trackTemperature = weather.track_temperature ?? weather.TrackTemp ?? weather.trackTemperature;
+    const humidityValue = weather.humidity ?? weather.Humidity;
+    const rainfall = weather.rainfall ?? weather.Rainfall;
+    const windSpeed = weather.wind_speed ?? weather.WindSpeed ?? weather.windSpeed;
+    const windDirection = weather.wind_direction ?? weather.WindDirection ?? weather.windDirection;
+    const hasData = [airTemperature, trackTemperature, humidityValue, rainfall, windSpeed, windDirection]
+      .some(value => value != null && value !== "" && Number.isFinite(Number(value)));
+    if (!hasData) return false;
+
+    if (airTemperature != null) atualizarTemperatura(tempAr, tempArBar, airTemperature, -10, 50);
+    if (trackTemperature != null) atualizarTemperatura(tempPista, tempPistaBar, trackTemperature, 0, 80);
+    if (humidityValue != null) atualizarHumidade(humidityValue);
+    if (rainfall != null) atualizarChuva(rainfall);
+    if (windSpeed != null) atualizarVento(Number(windSpeed) * 3.6, windDirection);
+    meteoLiveRecebida = true;
+    return true;
+  }
+
   async function carregarDadosOpenF1(localizacao) {
     let meteoCarregada = false;
     try {
       const weatherArr = await pedirJsonOpenF1("/weather?session_key=latest");
-
-      if (Array.isArray(weatherArr) && weatherArr.length > 0) {
-        const validos = weatherArr.filter(w => w.track_temperature != null || w.air_temperature != null);
-        const ultimo = validos.at(-1) || weatherArr.at(-1);
-        if (ultimo) {
-          if (ultimo.air_temperature != null) atualizarTemperatura(tempAr, tempArBar, ultimo.air_temperature, -10, 50);
-          if (ultimo.track_temperature != null) atualizarTemperatura(tempPista, tempPistaBar, ultimo.track_temperature, 0, 80);
-          if (ultimo.rainfall != null) atualizarChuva(ultimo.rainfall);
-          if (ultimo.humidity != null) atualizarHumidade(ultimo.humidity);
-          if (ultimo.wind_speed != null) atualizarVento(Number(ultimo.wind_speed) * 3.6, ultimo.wind_direction);
-          meteoCarregada = true;
-        }
-      }
+      if (!meteoLiveRecebida) meteoCarregada = atualizarMeteorologiaLive(weatherArr);
     } catch (e) {
       console.error("Erro OpenF1:", e);
     }
@@ -1862,5 +1942,5 @@ document.addEventListener("DOMContentLoaded", function () {
   iniciarLive();
   atualizarLiveTiming();
   setInterval(atualizarRedFlagResume, 1000);
-  setInterval(atualizarLiveTiming, 15000);
+  setInterval(atualizarLiveTiming, 4000);
 });
