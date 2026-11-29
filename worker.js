@@ -7,6 +7,17 @@ const CORS_HEADERS = {
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
 const OPENF1_API_ORIGIN = "https://api.openf1.org/v1";
+const OPENF1_PROXY_ENDPOINTS = new Set([
+  "sessions",
+  "weather",
+  "position",
+  "location",
+  "stints",
+  "drivers",
+  "laps",
+  "race_control",
+  "team_radio"
+]);
 const FEED_FILES = {
   timingData: { name: "TimingData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
   timingAppData: { name: "TimingAppData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
@@ -147,6 +158,26 @@ async function fetchOpenF1Array(path) {
   }
 }
 
+async function proxyOpenF1(url, endpoint) {
+  const upstreamUrl = `${OPENF1_API_ORIGIN}/${endpoint}${url.search}`;
+  try {
+    const response = await fetch(upstreamUrl, {
+      headers: { "Accept": "application/json" },
+      cf: { cacheTtl: 10, cacheEverything: true }
+    });
+    const body = await response.text();
+    const headers = new Headers(CORS_HEADERS);
+    headers.set("Content-Type", response.headers.get("Content-Type") || "application/json; charset=utf-8");
+    return new Response(body, { status: response.status, headers });
+  } catch (error) {
+    console.error(`Não foi possível encaminhar OpenF1 ${endpoint}.`, error);
+    return respond(JSON.stringify({
+      ok: false,
+      error: `Não foi possível consultar OpenF1 (${endpoint}).`
+    }), 502);
+  }
+}
+
 async function fetchOpenF1Stints() {
   const sessoes = await fetchOpenF1Array("/sessions?session_key=latest");
   const sessionKey = sessoes?.[0]?.session_key;
@@ -272,43 +303,61 @@ export default {
       return respond(JSON.stringify({ ok: false, error: "Método não permitido." }), 405);
     }
 
-    const session = await loadSessionPath();
-    if (!session) {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname !== "/" && url.pathname !== "") {
+        const match = url.pathname.match(/^\/v1\/([a-z_]+)\/?$/);
+        const endpoint = match?.[1];
+        if (!endpoint || !OPENF1_PROXY_ENDPOINTS.has(endpoint)) {
+          return respond(JSON.stringify({ ok: false, error: "Endpoint não permitido." }), 404);
+        }
+        return await proxyOpenF1(url, endpoint);
+      }
+
+      const session = await loadSessionPath();
+      if (!session) {
+        return respond(JSON.stringify({
+          ok: true,
+          session: null,
+          drivers: {},
+          timing: { data: {}, app: {} },
+          messages: {},
+          position: {},
+          openF1: null,
+          radio: []
+        }));
+      }
+
+      const [feeds, openF1] = await Promise.all([
+        Promise.all(
+          Object.entries(FEED_FILES).map(async ([key, feed]) => [
+            key,
+            await fetchFeed(session, feed.name, feed.extensions, key === "radio")
+          ])
+        ),
+        fetchOpenF1Stints()
+      ]);
+      const data = Object.fromEntries(feeds);
+
       return respond(JSON.stringify({
         ok: true,
-        session: null,
-        drivers: {},
-        timing: { data: {}, app: {} },
-        messages: {},
-        position: {},
-        openF1: null,
-        radio: []
+        session,
+        drivers: data.drivers,
+        timing: {
+          data: data.timingData,
+          app: data.timingAppData
+        },
+        messages: data.messages,
+        position: normalizarPosicoes(data.position),
+        openF1,
+        radio: normalizarRadio(data.radio, session)
       }));
+    } catch (error) {
+      console.error("Erro interno no Worker de live timing.", error);
+      return respond(JSON.stringify({
+        ok: false,
+        error: "Erro interno no Worker de live timing."
+      }), 500);
     }
-
-    const [feeds, openF1] = await Promise.all([
-      Promise.all(
-        Object.entries(FEED_FILES).map(async ([key, feed]) => [
-          key,
-          await fetchFeed(session, feed.name, feed.extensions, key === "radio")
-        ])
-      ),
-      fetchOpenF1Stints()
-    ]);
-    const data = Object.fromEntries(feeds);
-
-    return respond(JSON.stringify({
-      ok: true,
-      session,
-      drivers: data.drivers,
-      timing: {
-        data: data.timingData,
-        app: data.timingAppData
-      },
-      messages: data.messages,
-      position: normalizarPosicoes(data.position),
-      openF1,
-      radio: normalizarRadio(data.radio, session)
-    }));
   }
 };

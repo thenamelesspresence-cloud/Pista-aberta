@@ -2,8 +2,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const URL_CALENDARIO = "https://api.jolpi.ca/ergast/f1/current.json";
   const URL_METEO = "https://api.open-meteo.com/v1/forecast";
   const URL_MAPAS = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/";
-  const URL_OPENF1_BASE = "https://api.openf1.org/v1";
   const WORKER_URL = "https://f1-live.thenamelesspresence.workers.dev";
+  const OPENF1_WORKER_BASE = `${WORKER_URL}/v1`;
 
   const INFO_CIRCUITOS = {
     bahrain: { curvas: 15, termos: ["sakhir", "bahrain"] },
@@ -1281,11 +1281,15 @@ document.addEventListener("DOMContentLoaded", function () {
       const espera = inicioPedido - agora;
       if (espera > 0) await new Promise(resolve => setTimeout(resolve, espera));
 
-      const resp = await fetch(`${URL_OPENF1_BASE}${caminho}`);
-      if (!resp.ok) return null;
+      const resp = await fetch(`${OPENF1_WORKER_BASE}${caminho}`);
+      if (!resp.ok) {
+        console.warn(`OpenF1 via Worker respondeu com HTTP ${resp.status} (${caminho}).`);
+        return null;
+      }
       const dados = await resp.json();
       return Array.isArray(dados) ? dados : null;
-    } catch {
+    } catch (erro) {
+      console.error(`Falha ao consultar OpenF1 via Worker (${caminho}).`, erro);
       return null;
     }
   }
