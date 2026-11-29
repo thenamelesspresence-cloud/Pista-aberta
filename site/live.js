@@ -1016,7 +1016,127 @@ document.addEventListener("DOMContentLoaded", function () {
     const svgGroup = document.querySelector("#svg-circuito #driver-markers");
     if (!svgGroup) return;
     const selecionados = trackerSource === "live" || trackerSource === "replay" ? obterPilotosSelecionados() : [];
-    const posicoesLive = selecionados.length ? projetarPosicoesWorker() : new Map();
+    let posicoesLive = selecionados.length ? projetarPosicoesWorker() : new Map();
+    if (trackerSource === "replay" && replayData && selectedRaceKey && selecionados.length) {
+      const renderizar = renderizarMarcadoresRastreador;
+      if (!renderizar.locationCache) renderizar.locationCache = new Map();
+      if (!renderizar.locationRequests) renderizar.locationRequests = new Map();
+      if (!renderizar.locationFailures) renderizar.locationFailures = new Map();
+
+      const janelaMs = 2 * 60 * 1000;
+      const instante = replayTimeMs;
+      const totalJanelas = Math.max(1, Math.ceil((replayEndMs - replayStartMs) / janelaMs));
+      const indiceJanela = Math.max(0, Math.min(
+        totalJanelas - 1,
+        Math.floor((instante - replayStartMs) / janelaMs)
+      ));
+      const inicio = Math.max(replayStartMs, replayStartMs + indiceJanela * janelaMs);
+      const fim = Math.min(replayEndMs, inicio + janelaMs);
+      const sessionKey = selectedRaceKey;
+      const cacheKey = `${sessionKey}:${indiceJanela}`;
+      const prepararLocalizacoes = registos => {
+        const porPiloto = new Map();
+        const coordenadas = [];
+        (Array.isArray(registos) ? registos : []).forEach(ponto => {
+          const numero = String(ponto.driver_number || "");
+          const timestamp = timestampEvento(ponto);
+          const x = Number(ponto.x);
+          const y = Number(ponto.y);
+          if (!numero || timestamp == null || !Number.isFinite(x) || !Number.isFinite(y)
+            || (x === 0 && y === 0)) return;
+          if (!porPiloto.has(numero)) porPiloto.set(numero, []);
+          porPiloto.get(numero).push({ timestamp, x, y });
+          coordenadas.push({ x, y });
+        });
+        porPiloto.forEach(pontos => pontos.sort((a, b) => a.timestamp - b.timestamp));
+        if (!coordenadas.length) return { porPiloto, bounds: null };
+        const xs = coordenadas.map(ponto => ponto.x);
+        const ys = coordenadas.map(ponto => ponto.y);
+        return {
+          porPiloto,
+          bounds: {
+            minX: Math.min(...xs),
+            maxX: Math.max(...xs),
+            minY: Math.min(...ys),
+            maxY: Math.max(...ys)
+          }
+        };
+      };
+      const calcularPosicoes = localizacoes => {
+        const boundsSvg = obterBoundsRota();
+        const boundsGps = locationBoundsGps || localizacoes.bounds;
+        if (!boundsSvg || !boundsGps || boundsGps.maxX <= boundsGps.minX || boundsGps.maxY <= boundsGps.minY) {
+          return new Map();
+        }
+        const largura = boundsSvg.maxX - boundsSvg.minX || 1;
+        const altura = boundsSvg.maxY - boundsSvg.minY || 1;
+        const posicoes = new Map();
+        selecionados.forEach(piloto => {
+          const pontos = localizacoes.porPiloto.get(String(piloto.number));
+          if (!pontos?.length) return;
+          let baixo = 0;
+          let alto = pontos.length;
+          while (baixo < alto) {
+            const meio = (baixo + alto) >> 1;
+            if (pontos[meio].timestamp <= instante) baixo = meio + 1;
+            else alto = meio;
+          }
+          const anterior = pontos[baixo - 1];
+          const seguinte = pontos[baixo];
+          if (!anterior || instante - anterior.timestamp > MAX_LOCATION_GAP_MS) return;
+          let x = anterior.x;
+          let y = anterior.y;
+          if (seguinte && seguinte.timestamp > anterior.timestamp
+            && seguinte.timestamp - anterior.timestamp <= MAX_LOCATION_GAP_MS) {
+            const fracao = Math.max(0, Math.min(1,
+              (instante - anterior.timestamp) / (seguinte.timestamp - anterior.timestamp)
+            ));
+            x += (seguinte.x - anterior.x) * fracao;
+            y += (seguinte.y - anterior.y) * fracao;
+          }
+          posicoes.set(String(piloto.number), {
+            x: boundsSvg.minX + ((x - boundsGps.minX) / (boundsGps.maxX - boundsGps.minX)) * largura,
+            y: boundsSvg.maxY - ((y - boundsGps.minY) / (boundsGps.maxY - boundsGps.minY)) * altura
+          });
+        });
+        return posicoes;
+      };
+
+      if (renderizar.locationCache.has(cacheKey)) {
+        posicoesLive = calcularPosicoes(renderizar.locationCache.get(cacheKey));
+      } else {
+        const falhaEm = renderizar.locationFailures.get(cacheKey);
+        if ((!falhaEm || Date.now() - falhaEm >= 30000) && !renderizar.locationRequests.has(cacheKey)) {
+          const parametros = new URLSearchParams();
+          parametros.set("session_key", sessionKey);
+          parametros.set("date>=", new Date(inicio).toISOString());
+          parametros.set("date<=", new Date(fim).toISOString());
+          const pedido = (async () => {
+            try {
+              const resposta = await fetch(`${OPENF1_WORKER_BASE}/location?${parametros.toString()}`);
+              if (!resposta.ok) throw new Error(`Worker respondeu com HTTP ${resposta.status}.`);
+              const dados = await resposta.json();
+              if (!Array.isArray(dados)) throw new Error("OpenF1 devolveu coordenadas inválidas.");
+              renderizar.locationCache.set(cacheKey, prepararLocalizacoes(dados));
+              renderizar.locationFailures.delete(cacheKey);
+              const indiceAtual = Math.max(0, Math.min(
+                totalJanelas - 1,
+                Math.floor((replayTimeMs - replayStartMs) / janelaMs)
+              ));
+              if (selectedRaceKey === sessionKey && replayData && indiceAtual === indiceJanela) {
+                renderizarMarcadoresRastreador();
+              }
+            } catch (erro) {
+              renderizar.locationFailures.set(cacheKey, Date.now());
+              console.error(`Não foi possível carregar a janela de localização ${indiceJanela + 1}.`, erro);
+            } finally {
+              renderizar.locationRequests.delete(cacheKey);
+            }
+          })();
+          renderizar.locationRequests.set(cacheKey, pedido);
+        }
+      }
+    }
     const ativos = new Set(selecionados
       .filter(piloto => posicoesLive.has(String(piloto.number)))
       .map(piloto => String(piloto.number)));
