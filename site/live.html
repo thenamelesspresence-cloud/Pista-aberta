@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Live - Pista Aberta</title>
+<title>Live Timing · Pit Wall - Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="estilo.css">
 <style>
   :root {
@@ -244,17 +245,6 @@
 
   .stat-item.largo { grid-column: 1 / -1; }
 
-  /* Painéis inferiores */
-  .grelha-inferior {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
-
-  @media (max-width: 760px) {
-    .grelha-inferior { grid-template-columns: 1fr; }
-  }
-
   .lista-mensagens {
     list-style: none;
     padding: 0;
@@ -281,77 +271,158 @@
   }
 </style>
 </head>
-<body>
+<body class="live-hud-page">
 
 <header class="nav"></header>
 
-<section class="hero">
-  <div class="hero-conteudo">
-    <div id="badge-estado" class="etiqueta-live">A VERIFICAR SESSÃO...</div>
+<section class="hero live-hero">
+  <div class="hero-conteudo live-hero-content">
+    <div class="live-session-line">
+      <div id="badge-estado" class="etiqueta-live">A VERIFICAR SESSÃO...</div>
+      <span class="session-hud-kicker">FIA PIT WALL <i></i> LIVE TELEMETRY</span>
+    </div>
     <h1 id="nome-gp">A carregar Grande Prémio...</h1>
     <p id="nome-sessao">A obter horário da sessão atual</p>
-    <div class="cronometro" id="cronometro">--:--:--</div>
+    <div class="live-clock">
+      <span class="live-clock-label">SESSION CLOCK</span>
+      <div class="cronometro" id="cronometro">--:--:--</div>
+    </div>
+    <div class="track-status-banner" id="track-status-banner" data-status="green" role="status" aria-live="polite">
+      <span class="track-status-light" aria-hidden="true"></span>
+      <span class="track-status-caption">TRACK STATUS</span>
+      <strong id="track-status-title">TRACK CLEAR</strong>
+      <span class="track-status-localized" id="track-status-localized">PISTA LIVRE</span>
+      <span class="track-status-source" id="track-status-source">RACE CONTROL · A LIGAR</span>
+    </div>
   </div>
 </section>
 
-<main class="container">
-  <div class="grelha-principal">
-    <!-- Coluna Esquerda: Mapa da Pista -->
-    <div class="cartao">
-      <h2>Traçado do Circuito</h2>
-      <div class="mapa-box">
-        <div class="controlos-mapa">
-          <button id="zoom-in" title="Aumentar zoom">+</button>
-          <button id="zoom-out" title="Diminuir zoom">-</button>
-          <button id="zoom-reset" title="Repor zoom">↺</button>
+<main class="container live-hud-main">
+  <div class="grelha-principal live-overview-grid">
+    <section class="cartao live-panel map-panel" aria-labelledby="map-panel-title">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">01 / CIRCUIT MAP</p>
+          <h2 id="map-panel-title">Traçado do Circuito</h2>
         </div>
-        <div id="mapa-pista">
-          <span style="color: var(--muted);">A carregar mapa do circuito...</span>
+        <span class="panel-live-mark"><i></i> TRACK DATA</span>
+      </div>
+      <div class="mapa-box" id="mapa-box" data-track-status="green">
+        <div class="controlos-mapa" role="group" aria-label="Controlos de zoom do mapa">
+          <button id="zoom-in" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+          <button id="zoom-out" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+          <button id="zoom-reset" type="button" title="Repor zoom" aria-label="Repor zoom">RESET</button>
         </div>
-        <div class="legenda-mapa">
-          <span class="legenda-item"><span class="ponto-meta"></span>Meta / Início</span>
-          <span class="legenda-item"><span class="cor-setor s1"></span>Setor 1</span>
-          <span class="legenda-item"><span class="cor-setor s2"></span>Setor 2</span>
-          <span class="legenda-item"><span class="cor-setor s3"></span>Setor 3</span>
+        <div id="mapa-pista" aria-label="Mapa SVG interativo do circuito">
+          <span>A carregar mapa do circuito...</span>
+        </div>
+        <div class="legenda-mapa" aria-label="Legenda do mapa">
+          <span class="legenda-item"><span class="ponto-meta"></span>Meta</span>
+          <span class="legenda-item"><span class="cor-setor s1"></span>S1</span>
+          <span class="legenda-item"><span class="cor-setor s2"></span>S2</span>
+          <span class="legenda-item"><span class="cor-setor s3"></span>S3</span>
           <span class="legenda-item"><span class="badge-curva-legenda">1</span><span id="info-curvas">-- curvas</span></span>
         </div>
       </div>
-    </div>
 
-    <!-- Coluna Direita: Meteorologia e Pista -->
-    <div class="cartao">
-      <h2>Condições em Pista</h2>
-      <div class="grelha-stats">
-        <div class="stat-item">
-          <div class="stat-label">Temperatura do Ar</div>
-          <div class="stat-valor" id="temp-ar">-- °C</div>
+      <section class="driver-tracker-panel" aria-label="Seletor tático de pilotos">
+        <div class="driver-tracker-heading">
+          <div>
+            <p class="panel-kicker">02 / DRIVER TRACKING</p>
+            <h3>Seletor tático de pilotos</h3>
+          </div>
+          <p class="driver-tracker-status" id="driver-tracker-status" role="status">À espera de posições.</p>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Temperatura Asfalto</div>
-          <div class="stat-valor" id="temp-pista">-- °C</div>
+        <div class="driver-tracker-toolbar">
+          <span class="driver-tracker-label">SELEÇÃO</span>
+          <div class="driver-tracker-presets" id="driver-tracker-presets" role="group" aria-label="Seleção rápida de pilotos">
+            <button type="button" data-tracker-preset="all" aria-pressed="false">TODOS</button>
+            <button type="button" data-tracker-preset="top5" aria-pressed="true">TOP 5</button>
+            <button type="button" data-tracker-preset="clear" aria-pressed="false">LIMPAR</button>
+          </div>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Precipitação / Chuva</div>
-          <div class="stat-valor" id="chuva">-- mm</div>
+        <div class="driver-tracker-list" id="driver-tracker-list">
+          <span>A aguardar pilotos...</span>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Humidade</div>
-          <div class="stat-valor" id="humidade">-- %</div>
+      </section>
+    </section>
+
+    <section class="cartao live-panel weather-panel" aria-labelledby="weather-panel-title">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">03 / TRACK CONDITIONS</p>
+          <h2 id="weather-panel-title">Condições em Pista</h2>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Vento</div>
-          <div class="stat-valor" id="vento">-- km/h</div>
+        <span class="weather-live-mark"><i></i> LIVE / METEO</span>
+      </div>
+      <div class="weather-instruments">
+        <article class="weather-instrument weather-temperature">
+          <div class="instrument-heading">
+            <span class="instrument-index">AIR / 01</span>
+            <span class="stat-label">Temperatura do Ar</span>
+            <strong class="stat-valor" id="temp-ar">-- °C</strong>
+          </div>
+          <div class="instrument-track" role="meter" aria-label="Temperatura do ar" aria-valuemin="-10" aria-valuemax="50" aria-valuenow="0">
+            <span class="instrument-fill temperature-air-fill" id="temp-ar-bar"></span>
+          </div>
+          <small class="instrument-scale"><span>−10°</span><span>50°</span></small>
+        </article>
+        <article class="weather-instrument weather-temperature">
+          <div class="instrument-heading">
+            <span class="instrument-index">SURFACE / 02</span>
+            <span class="stat-label">Temperatura do Asfalto</span>
+            <strong class="stat-valor" id="temp-pista">-- °C</strong>
+          </div>
+          <div class="instrument-track" role="meter" aria-label="Temperatura do asfalto" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0">
+            <span class="instrument-fill temperature-track-fill" id="temp-pista-bar"></span>
+          </div>
+          <small class="instrument-scale"><span>0°</span><span>80°</span></small>
+        </article>
+        <article class="weather-instrument weather-humidity">
+          <div class="instrument-heading">
+            <span class="instrument-index">HUMIDITY / 03</span>
+            <span class="stat-label">Humidade</span>
+            <strong class="stat-valor" id="humidade">-- %</strong>
+          </div>
+          <div class="instrument-track" role="meter" aria-label="Humidade" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="instrument-fill humidity-fill" id="humidade-bar"></span>
+          </div>
+          <small class="instrument-scale"><span>0%</span><span>100%</span></small>
+        </article>
+        <article class="weather-instrument weather-wind">
+          <div class="instrument-heading">
+            <span class="instrument-index">WIND / 04</span>
+            <span class="stat-label">Vento</span>
+            <strong class="stat-valor" id="vento">-- km/h</strong>
+          </div>
+          <div class="wind-direction-display">
+            <span class="wind-compass" aria-hidden="true"><i id="wind-direction-icon">↑</i></span>
+            <span class="wind-direction-caption" id="wind-direction-caption">DIREÇÃO INDISPONÍVEL</span>
+          </div>
+        </article>
+        <article class="weather-instrument weather-rain" id="weather-rain" data-state="dry">
+          <div class="instrument-heading">
+            <span class="instrument-index">PRECIPITATION / 05</span>
+            <span class="stat-label">Chuva</span>
+            <strong class="stat-valor" id="chuva">-- mm</strong>
+          </div>
+          <div class="rain-condition">
+            <span class="rain-condition-light" aria-hidden="true"></span>
+            <span id="rain-condition-label">A AGUARDAR DADOS</span>
+          </div>
+        </article>
+      </div>
+      <div class="circuit-meta-strip">
+        <div>
+          <span class="instrument-index">LOCATION</span>
+          <strong id="localidade">--</strong>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Localidade</div>
-          <div class="stat-valor" id="localidade" style="font-size: 16px;">--</div>
-        </div>
-        <div class="stat-item largo">
-          <div class="stat-label">Circuito Oficial</div>
-          <div class="stat-valor" id="nome-circuito" style="font-size: 17px;">--</div>
+        <div>
+          <span class="instrument-index">CIRCUIT</span>
+          <strong id="nome-circuito">--</strong>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
   <section class="live-timing" aria-labelledby="live-timing-title">
@@ -399,22 +470,28 @@
     </div>
   </section>
 
-  <!-- Painéis Inferiores -->
-  <div class="grelha-inferior">
-    <div class="cartao">
-      <h2>Direção de Corrida / Bandeiras</h2>
-      <ul class="lista-mensagens" id="lista-direcao">
-        <li>A aguardar mensagens da direção de corrida...</li>
-      </ul>
+  <section class="team-radio-section cartao live-timing-card" aria-labelledby="team-radio-title">
+    <div class="team-radio-heading">
+      <div>
+        <p class="live-timing-kicker">TEAM RADIO</p>
+        <h2 id="team-radio-title">Consola de Rádios de Equipa</h2>
+      </div>
+      <label class="team-radio-filter">
+        Filtrar por piloto
+        <select id="team-radio-driver-filter">
+          <option value="all">Todos os pilotos</option>
+        </select>
+      </label>
     </div>
+    <p class="team-radio-status" id="team-radio-status" role="status" aria-live="polite">
+      À espera de comunicações de rádio...
+    </p>
+    <div class="team-radio-list" id="team-radio-list" aria-live="polite">
+      <p class="team-radio-empty">As comunicações disponíveis aparecerão aqui.</p>
+    </div>
+    <audio id="team-radio-audio" preload="none"></audio>
+  </section>
 
-    <div class="cartao">
-      <h2>Dados da Última Sessão (OpenF1)</h2>
-      <ul class="lista-mensagens" id="lista-resumo">
-        <li>A carregar dados da sessão...</li>
-      </ul>
-    </div>
-  </div>
 </main>
 
 <script src="navbar.js"></script>

@@ -65,29 +65,66 @@ document.addEventListener("DOMContentLoaded", function () {
   const nomeSessao = document.getElementById("nome-sessao");
   const cronometro = document.getElementById("cronometro");
   const mapaPista = document.getElementById("mapa-pista");
+  const mapaBox = document.getElementById("mapa-box");
   const infoCurvas = document.getElementById("info-curvas");
+  const trackStatusBanner = document.getElementById("track-status-banner");
+  const trackStatusTitle = document.getElementById("track-status-title");
+  const trackStatusLocalized = document.getElementById("track-status-localized");
+  const trackStatusSource = document.getElementById("track-status-source");
   const tempAr = document.getElementById("temp-ar");
+  const tempArBar = document.getElementById("temp-ar-bar");
   const tempPista = document.getElementById("temp-pista");
+  const tempPistaBar = document.getElementById("temp-pista-bar");
   const chuva = document.getElementById("chuva");
+  const weatherRain = document.getElementById("weather-rain");
+  const rainConditionLabel = document.getElementById("rain-condition-label");
   const humidade = document.getElementById("humidade");
+  const humidadeBar = document.getElementById("humidade-bar");
   const vento = document.getElementById("vento");
+  const windDirectionIcon = document.getElementById("wind-direction-icon");
+  const windDirectionCaption = document.getElementById("wind-direction-caption");
   const localidade = document.getElementById("localidade");
   const nomeCircuito = document.getElementById("nome-circuito");
-  const listaDirecao = document.getElementById("lista-direcao");
-  const listaResumo = document.getElementById("lista-resumo");
   const liveStandingsBody = document.getElementById("live-standings-body");
   const liveControlMessages = document.getElementById("live-control-messages");
   const liveTimingStatus = document.getElementById("live-timing-status");
   const liveSourceBadge = document.getElementById("live-source-badge");
+  const driverTrackerPresets = document.getElementById("driver-tracker-presets");
+  const driverTrackerList = document.getElementById("driver-tracker-list");
+  const driverTrackerStatus = document.getElementById("driver-tracker-status");
+  const teamRadioDriverFilter = document.getElementById("team-radio-driver-filter");
+  const teamRadioList = document.getElementById("team-radio-list");
+  const teamRadioStatus = document.getElementById("team-radio-status");
+  const teamRadioAudio = document.getElementById("team-radio-audio");
 
   let zoomAtual = 1;
   let panX = 0;
   let panY = 0;
   let panZoomLigado = false;
+  let sessaoEmDireto = false;
   let liveTimingRequestAtiva = false;
   let openF1FallbackCache = null;
   let openF1FallbackAttemptedAt = 0;
   let openF1NextRequestAt = 0;
+  let trackerDrivers = [];
+  let trackerMode = "top5";
+  let selectedTrackerDrivers = new Set();
+  let trackerSource = null;
+  let trackerWorkerPositions = {};
+  let trackerReplayStartedAt = 0;
+  let trackerAnimationFrame = null;
+  let pontosCircuitoSvg = [];
+  let radioItems = [];
+  let radioWorkerDrivers = {};
+  let radioOpenF1Drivers = [];
+  let radioItemsSignature = "";
+  let radioFallbackCache = null;
+  let radioFallbackAttemptedAt = 0;
+  let radioDataSource = "";
+  let radioDriversCache = null;
+  let radioDriversCacheKey = "";
+  let radioDriversCacheAt = 0;
+  let radioAudioTrackKey = "";
 
   function valorFeed(valor) {
     if (valor && typeof valor === "object") return valor.Value ?? valor.value ?? "";
@@ -139,7 +176,10 @@ document.addEventListener("DOMContentLoaded", function () {
     liveStandingsBody.replaceChildren();
     classificados.forEach(piloto => {
       const tr = document.createElement("tr");
-      adicionarCelula(tr, piloto.position, "live-position");
+      const posicao = Number(piloto.position);
+      if (posicao >= 1 && posicao <= 3) tr.classList.add("live-podium-row", `live-podium-${posicao}`);
+      const celulaPosicao = adicionarCelula(tr, piloto.position, "live-position");
+      if (posicao >= 1 && posicao <= 3) celulaPosicao.classList.add(`live-podium-place-${posicao}`);
 
       const equipaCell = document.createElement("td");
       equipaCell.className = "live-team-cell";
@@ -167,13 +207,44 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function renderizarMensagensLive(feed) {
+  function inferirEstadoPista(mensagem) {
+    const bandeira = String(mensagem.Flag || mensagem.flag || "").toUpperCase();
+    const texto = String(mensagem.Message || mensagem.message || "").toUpperCase();
+    const categoria = String(mensagem.Category || mensagem.category || "").toUpperCase();
+    const conteudo = `${bandeira} ${categoria} ${texto}`;
+    const estaALimpar = /\b(CLEAR|GREEN|ENDING|ENDED|WITHDRAWN|CANCELLED|CANCELED|IN THIS LAP|RESUMED)\b/.test(conteudo);
+
+    if (/(^|[^A-Z])RED(?:\s+FLAG)?($|[^A-Z])/.test(bandeira) || /\bRED\s+FLAG\b|\bSESSION SUSPENDED\b/.test(`${categoria} ${texto}`)) return "red";
+    if (/VSC|VIRTUAL SAFETY CAR|SAFETY ?CAR|SAFETYCAR/.test(conteudo)) return estaALimpar ? "green" : "orange";
+    if (/DOUBLE YELLOW|YELLOW FLAG/.test(conteudo) || bandeira.includes("YELLOW")) return estaALimpar ? "green" : "yellow";
+    if (/GREEN|CHEQUERED|CHECKERED/.test(bandeira) || /TRACK CLEAR|ALL CLEAR|GREEN FLAG|CHEQUERED FLAG|CHECKERED FLAG/.test(conteudo) || estaALimpar) return "green";
+    return null;
+  }
+
+  function atualizarHUDPista(mensagens, fonte) {
+    const estadoAtual = mensagens.map(inferirEstadoPista).find(Boolean) || "green";
+    const rotulos = {
+      green: ["TRACK CLEAR", "PISTA LIVRE"],
+      yellow: ["YELLOW FLAG", "BANDEIRA AMARELA"],
+      orange: ["VSC / SAFETY CAR DEPLOYED", "VSC / SAFETY CAR EM PISTA"],
+      red: ["RED FLAG — SESSION SUSPENDED", "BANDEIRA VERMELHA · SESSÃO SUSPENSA"]
+    };
+    const [titulo, localizado] = rotulos[estadoAtual];
+    trackStatusBanner.dataset.status = estadoAtual;
+    trackStatusTitle.textContent = titulo;
+    trackStatusLocalized.textContent = localizado;
+    trackStatusSource.textContent = `RACE CONTROL · ${fonte}`;
+    mapaBox.dataset.trackStatus = estadoAtual;
+  }
+
+  function renderizarMensagensLive(feed, fonte = "RACE CONTROL") {
     const mensagens = Array.isArray(feed)
       ? [...feed]
         .sort((a, b) => Date.parse(a.Utc || a.Time || a.date || 0) - Date.parse(b.Utc || b.Time || b.date || 0))
         .slice(-15)
         .reverse()
       : [];
+    atualizarHUDPista(mensagens, fonte);
     liveControlMessages.replaceChildren();
 
     if (!mensagens.length) {
@@ -219,6 +290,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const intervalo = valorFeed(dados.IntervalToPositionAhead);
         const gap = intervalo || valorFeed(dados.GapToLeader) || (String(posicao) === "1" ? "Líder" : "—");
         return {
+          number: String(numero),
           position: posicao,
           team: piloto.TeamName || piloto.teamName || "",
           teamColor: piloto.TeamColour || piloto.teamColour || "",
@@ -265,13 +337,16 @@ document.addEventListener("DOMContentLoaded", function () {
         ? `${Math.floor(duracaoVolta / 60)}:${(duracaoVolta % 60).toFixed(3).padStart(6, "0")}`
         : "—";
       return {
+        number: numero,
         position: posicao.position ?? "—",
         team: piloto.team_name || "",
         teamColor: piloto.team_colour || "",
         code: piloto.name_acronym || "",
         name: piloto.full_name || piloto.broadcast_name || `Piloto ${numero}`,
         compound: stint.compound || "",
-        gap: tempoVolta
+        gap: tempoVolta,
+        lapNumber: Number(volta.lap_number) || 0,
+        lapDuration: duracaoVolta
       };
     }).sort((a, b) => (Number(a.position) || Infinity) - (Number(b.position) || Infinity));
   }
@@ -322,10 +397,20 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       const classificacaoLive = payload ? normalizarWorkerClassificacao(payload) : null;
+      const radioWorker = payload ? normalizarRadioWorker(payload.radio) : [];
+      const driversWorker = payload?.drivers?.Drivers || payload?.drivers?.drivers || payload?.drivers || {};
+      if (radioWorker.length) {
+        await atualizarConsolaRadio("worker", payload.radio, driversWorker);
+      }
+
       if (classificacaoLive?.length) {
         renderizarClassificacao(classificacaoLive);
+        atualizarDadosRastreador("live", classificacaoLive, payload.position || {});
         const mensagens = payload.messages?.Messages || payload.messages?.messages || payload.messages;
-        renderizarMensagensLive(mensagens);
+        renderizarMensagensLive(mensagens, "WORKER");
+        if (!radioWorker.length) {
+          await atualizarConsolaRadio("worker", [], driversWorker);
+        }
         const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         atualizarEstadoLiveTiming("live", `Atualizado às ${hora} · próxima atualização em 15 s`);
         return;
@@ -336,17 +421,518 @@ document.addEventListener("DOMContentLoaded", function () {
       const fallbackTemDados = fallback
         && Object.values(fallback).some(registos => Array.isArray(registos) && registos.length);
       if (fallbackTemDados) {
-        renderizarClassificacao(normalizarOpenF1Classificacao(fallback));
-        renderizarMensagensLive(fallback.messages);
+        const classificacaoFallback = normalizarOpenF1Classificacao(fallback);
+        renderizarClassificacao(classificacaoFallback);
+        atualizarDadosRastreador("replay", classificacaoFallback);
+        renderizarMensagensLive(fallback.messages, "OPENF1");
         atualizarEstadoLiveTiming("fallback", `Dados OpenF1 · verificação às ${hora}`);
       } else {
         renderizarClassificacao([]);
-        renderizarMensagensLive([]);
+        atualizarDadosRastreador("replay", []);
+        renderizarMensagensLive([], "OPENF1");
         atualizarEstadoLiveTiming("unavailable", "A aguardar dados OpenF1 · nova tentativa em 15 s");
       }
+      if (!sessaoEmDireto && !radioWorker.length) await carregarRadioFallback();
+      else if (!radioWorker.length) await atualizarConsolaRadio("worker", [], driversWorker);
     } finally {
       liveTimingRequestAtiva = false;
     }
+  }
+
+  function corSegura(valor) {
+    const cor = String(valor || "").trim();
+    if (/^#[0-9a-f]{6}$/i.test(cor)) return cor;
+    if (/^[0-9a-f]{6}$/i.test(cor)) return `#${cor}`;
+    return "#59616A";
+  }
+
+  function obterPilotosSelecionados() {
+    if (trackerMode === "all") return trackerDrivers;
+    if (trackerMode === "top5") return trackerDrivers.slice(0, 5);
+    if (trackerMode === "clear") return [];
+    return trackerDrivers.filter(piloto => selectedTrackerDrivers.has(String(piloto.number)));
+  }
+
+  function atualizarEstadoRastreador() {
+    if (!driverTrackerStatus) return;
+    const selecionados = obterPilotosSelecionados().length;
+    if (!trackerDrivers.length) {
+      driverTrackerStatus.textContent = "À espera de posições dos pilotos.";
+    } else if (trackerSource === "live") {
+      driverTrackerStatus.textContent = `${selecionados} piloto(s) selecionado(s) · coordenadas do Worker em direto`;
+    } else {
+      driverTrackerStatus.textContent = `${selecionados} piloto(s) selecionado(s) · replay simulado com voltas OpenF1`;
+    }
+  }
+
+  function renderizarControlosRastreador() {
+    if (!driverTrackerList) return;
+    driverTrackerList.replaceChildren();
+    if (!trackerDrivers.length) {
+      const vazio = document.createElement("span");
+      vazio.textContent = "A aguardar pilotos...";
+      driverTrackerList.appendChild(vazio);
+      atualizarEstadoRastreador();
+      return;
+    }
+
+    trackerDrivers.forEach(piloto => {
+      const botao = document.createElement("button");
+      const selecionado = obterPilotosSelecionados().some(item => String(item.number) === String(piloto.number));
+      botao.type = "button";
+      botao.className = "driver-tracker-chip";
+      botao.dataset.driverNumber = String(piloto.number);
+      botao.textContent = piloto.code || String(piloto.number);
+      botao.title = `${piloto.name} · ${piloto.team || "Equipa"}`;
+      botao.style.setProperty("--driver-color", corSegura(piloto.teamColor));
+      botao.setAttribute("aria-pressed", String(selecionado));
+      driverTrackerList.appendChild(botao);
+    });
+    driverTrackerPresets?.querySelectorAll("[data-tracker-preset]").forEach(botao => {
+      botao.setAttribute("aria-pressed", String(botao.dataset.trackerPreset === trackerMode));
+    });
+    atualizarEstadoRastreador();
+  }
+
+  function atualizarDadosRastreador(origem, pilotos, posicoes = {}) {
+    const origemAlterada = trackerSource !== origem;
+    if (origemAlterada && trackerAnimationFrame != null) {
+      cancelAnimationFrame(trackerAnimationFrame);
+      trackerAnimationFrame = null;
+    }
+    if (origemAlterada && origem === "replay") trackerReplayStartedAt = performance.now();
+    trackerSource = origem;
+    trackerDrivers = Array.isArray(pilotos) ? pilotos : [];
+    trackerWorkerPositions = posicoes && typeof posicoes === "object" ? posicoes : {};
+    renderizarControlosRastreador();
+    renderizarMarcadoresRastreador();
+    if (origem === "replay") iniciarAnimacaoRastreador();
+  }
+
+  function obterBoundsRota() {
+    if (!pontosCircuitoSvg.length) return null;
+    const xs = pontosCircuitoSvg.map(ponto => ponto[0]);
+    const ys = pontosCircuitoSvg.map(ponto => ponto[1]);
+    return {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys)
+    };
+  }
+
+  function projetarPosicoesWorker() {
+    const bounds = obterBoundsRota();
+    if (!bounds) return new Map();
+    const posicoes = Object.entries(trackerWorkerPositions)
+      .map(([numero, posicao]) => [String(numero), Number(posicao?.X), Number(posicao?.Y)])
+      .filter(([, x, y]) => Number.isFinite(x) && Number.isFinite(y));
+    if (!posicoes.length) return new Map();
+
+    const minX = Math.min(...posicoes.map(([, x]) => x));
+    const maxX = Math.max(...posicoes.map(([, x]) => x));
+    const minY = Math.min(...posicoes.map(([, , y]) => y));
+    const maxY = Math.max(...posicoes.map(([, , y]) => y));
+    const largura = bounds.maxX - bounds.minX || 1;
+    const altura = bounds.maxY - bounds.minY || 1;
+    return new Map(posicoes.map(([numero, x, y]) => [
+      numero,
+      {
+        x: bounds.minX + ((x - minX) / (maxX - minX || 1)) * largura,
+        y: bounds.maxY - ((y - minY) / (maxY - minY || 1)) * altura
+      }
+    ]));
+  }
+
+  function criarMarcadorPiloto(svgGroup, piloto) {
+    const ns = "http://www.w3.org/2000/svg";
+    const marcador = document.createElementNS(ns, "g");
+    const circulo = document.createElementNS(ns, "circle");
+    const sigla = document.createElementNS(ns, "text");
+    const titulo = document.createElementNS(ns, "title");
+    marcador.classList.add("driver-marker");
+    marcador.dataset.driverNumber = String(piloto.number);
+    circulo.setAttribute("r", "13");
+    sigla.setAttribute("y", "0");
+    titulo.textContent = piloto.name || piloto.code || String(piloto.number);
+    marcador.append(circulo, sigla, titulo);
+    svgGroup.appendChild(marcador);
+    return marcador;
+  }
+
+  function obterPontoTrajeto(fracao) {
+    if (!pontosCircuitoSvg.length) return null;
+    const progresso = ((fracao % 1) + 1) % 1 * pontosCircuitoSvg.length;
+    const indice = Math.floor(progresso);
+    const pontoAtual = pontosCircuitoSvg[indice];
+    const pontoSeguinte = pontosCircuitoSvg[(indice + 1) % pontosCircuitoSvg.length];
+    const interpolacao = progresso - indice;
+    return {
+      x: pontoAtual[0] + (pontoSeguinte[0] - pontoAtual[0]) * interpolacao,
+      y: pontoAtual[1] + (pontoSeguinte[1] - pontoAtual[1]) * interpolacao
+    };
+  }
+
+  function renderizarMarcadoresRastreador(agora = performance.now()) {
+    const svgGroup = document.querySelector("#svg-circuito #driver-markers");
+    if (!svgGroup) return;
+    const selecionados = obterPilotosSelecionados();
+    const posicoesLive = trackerSource === "live" ? projetarPosicoesWorker() : null;
+    const ativos = new Set(selecionados.map(piloto => String(piloto.number)));
+
+    [...svgGroup.children].forEach(marcador => {
+      if (!ativos.has(marcador.dataset.driverNumber)) marcador.remove();
+    });
+
+    selecionados.forEach((piloto, indice) => {
+      const numero = String(piloto.number);
+      let posicao = posicoesLive?.get(numero);
+      if (trackerSource !== "live" && pontosCircuitoSvg.length) {
+        const duracao = Number(piloto.lapDuration);
+        const duracaoMs = Number.isFinite(duracao) && duracao > 0 ? duracao * 1000 : 92000;
+        const progressoVolta = (agora - trackerReplayStartedAt) / duracaoMs;
+        const fracao = progressoVolta + ((Number(numero) || indice) / Math.max(trackerDrivers.length, 1));
+        posicao = obterPontoTrajeto(fracao);
+      }
+      let marcador = [...svgGroup.children].find(item => item.dataset.driverNumber === numero);
+      if (!posicao) {
+        marcador?.remove();
+        return;
+      }
+      if (!marcador) marcador = criarMarcadorPiloto(svgGroup, piloto);
+      marcador.setAttribute("transform", `translate(${posicao.x.toFixed(1)} ${posicao.y.toFixed(1)})`);
+      const cor = corSegura(piloto.teamColor);
+      if (marcador.dataset.color !== cor) {
+        marcador.querySelector("circle").setAttribute("fill", cor);
+        marcador.dataset.color = cor;
+      }
+      const texto = piloto.code || numero;
+      if (marcador.dataset.code !== texto) {
+        marcador.querySelector("text").textContent = texto;
+        marcador.dataset.code = texto;
+      }
+      const titulo = `${piloto.name || piloto.code || numero} · ${piloto.team || "Equipa"}`;
+      if (marcador.dataset.title !== titulo) {
+        marcador.querySelector("title").textContent = titulo;
+        marcador.dataset.title = titulo;
+      }
+    });
+  }
+
+  function animarRastreador() {
+    if (trackerSource !== "replay") {
+      trackerAnimationFrame = null;
+      return;
+    }
+    renderizarMarcadoresRastreador();
+    trackerAnimationFrame = requestAnimationFrame(animarRastreador);
+  }
+
+  function iniciarAnimacaoRastreador() {
+    if (trackerAnimationFrame == null && trackerDrivers.length && pontosCircuitoSvg.length) {
+      trackerAnimationFrame = requestAnimationFrame(animarRastreador);
+    }
+  }
+
+  function configurarRastreador() {
+    driverTrackerPresets?.addEventListener("click", evento => {
+      const botao = evento.target.closest("[data-tracker-preset]");
+      if (!botao) return;
+      trackerMode = botao.dataset.trackerPreset;
+      selectedTrackerDrivers.clear();
+      renderizarControlosRastreador();
+      renderizarMarcadoresRastreador();
+    });
+    driverTrackerList?.addEventListener("click", evento => {
+      const botao = evento.target.closest("[data-driver-number]");
+      if (!botao) return;
+      if (trackerMode !== "custom") {
+        selectedTrackerDrivers = new Set(obterPilotosSelecionados().map(piloto => String(piloto.number)));
+        trackerMode = "custom";
+      }
+      const numero = String(botao.dataset.driverNumber);
+      if (selectedTrackerDrivers.has(numero)) selectedTrackerDrivers.delete(numero);
+      else selectedTrackerDrivers.add(numero);
+      renderizarControlosRastreador();
+      renderizarMarcadoresRastreador();
+    });
+  }
+
+  function normalizarRadioWorker(feed) {
+    const registos = Array.isArray(feed)
+      ? feed
+      : feed?.Radio || feed?.radio || feed?.Messages || [];
+    return registos.map(item => {
+      const url = item.recordingUrl || item.recording_url || item.url || "";
+      const hora = item.Utc || item.utc || item.date || item.Time || "";
+      const numero = String(item.RacingNumber || item.racingNumber || item.driver_number || "");
+      if (!url || !numero) return null;
+      return {
+        key: `${numero}|${hora}|${url}`,
+        number: numero,
+        time: hora,
+        url,
+        source: "worker"
+      };
+    }).filter(Boolean).slice(-30).reverse();
+  }
+
+  function normalizarRadioOpenF1(feed) {
+    return (Array.isArray(feed) ? feed : []).map(item => {
+      const url = item.recording_url || item.recordingUrl || "";
+      const hora = item.date || item.Utc || "";
+      const numero = String(item.driver_number || item.RacingNumber || "");
+      if (!url || !numero) return null;
+      return {
+        key: `${numero}|${hora}|${url}`,
+        number: numero,
+        time: hora,
+        url,
+        source: "openf1"
+      };
+    }).filter(Boolean).slice(-30).reverse();
+  }
+
+  async function obterDriversOpenF1(sessionKey = "latest") {
+    const agora = Date.now();
+    const validadeCache = radioDriversCache?.length ? 600000 : 120000;
+    if (radioDriversCacheKey === sessionKey && agora - radioDriversCacheAt < validadeCache) {
+      return radioDriversCache || [];
+    }
+    const drivers = await pedirJsonOpenF1(`/drivers?session_key=${encodeURIComponent(sessionKey)}`);
+    radioDriversCache = Array.isArray(drivers) ? drivers : [];
+    radioDriversCacheKey = sessionKey;
+    radioDriversCacheAt = agora;
+    return radioDriversCache;
+  }
+
+  async function obterRadioFallbackOpenF1() {
+    const agora = Date.now();
+    if (radioFallbackCache && agora - radioFallbackAttemptedAt < 600000) return radioFallbackCache;
+    if (agora - radioFallbackAttemptedAt < 120000) {
+      return radioFallbackCache || { entries: [], drivers: [], sessionKey: "" };
+    }
+    radioFallbackAttemptedAt = agora;
+
+    let sessionKey = "latest";
+    let entries = await pedirJsonOpenF1("/team_radio?session_key=latest");
+    if (!Array.isArray(entries) || !entries.length) {
+      const anos = [new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2];
+      const sessoes = [];
+      for (const ano of anos) {
+        const resultado = await pedirJsonOpenF1(`/sessions?year=${ano}`);
+        if (Array.isArray(resultado)) sessoes.push(...resultado);
+      }
+
+      const candidatas = sessoes
+        .filter(sessao => sessao.session_key && Date.parse(sessao.date_start || sessao.date_end || 0) <= agora)
+        .sort((a, b) => Date.parse(b.date_end || b.date_start || 0) - Date.parse(a.date_end || a.date_start || 0))
+        .slice(0, 6);
+      for (const sessao of candidatas) {
+        const registos = await pedirJsonOpenF1(`/team_radio?session_key=${encodeURIComponent(sessao.session_key)}`);
+        if (Array.isArray(registos) && registos.length) {
+          entries = registos;
+          sessionKey = String(sessao.session_key);
+          break;
+        }
+      }
+    } else if (entries[0]?.session_key) {
+      sessionKey = String(entries[0].session_key);
+    }
+
+    const drivers = Array.isArray(entries) && entries.length
+      ? await obterDriversOpenF1(sessionKey)
+      : [];
+    const resultado = {
+      entries: Array.isArray(entries) ? entries : [],
+      drivers,
+      sessionKey
+    };
+    if (resultado.entries.length) radioFallbackCache = resultado;
+    return resultado;
+  }
+
+  function obterPerfilRadio(numero) {
+    const worker = radioWorkerDrivers[numero] || radioWorkerDrivers[Number(numero)] || {};
+    const openF1 = radioOpenF1Drivers.find(piloto => String(piloto.driver_number) === String(numero)) || {};
+    const codigo = openF1.name_acronym || worker.Tla || worker.tla || "";
+    const nome = openF1.full_name || openF1.broadcast_name || worker.FullName || worker.fullName || worker.RacingNumber || `Piloto ${numero}`;
+    return {
+      code: codigo || String(numero),
+      name: nome,
+      team: openF1.team_name || worker.TeamName || worker.teamName || "Equipa",
+      color: corSegura(openF1.team_colour || worker.TeamColour || worker.teamColour),
+      headshot: openF1.headshot_url || worker.HeadshotUrl || worker.headshotUrl || ""
+    };
+  }
+
+  function formatarHoraRadio(valor) {
+    const data = valor ? new Date(valor) : null;
+    return data && !Number.isNaN(data.getTime())
+      ? data.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      : "Hora indisponível";
+  }
+
+  function renderizarFiltroRadio() {
+    if (!teamRadioDriverFilter) return;
+    const filtroAtual = teamRadioDriverFilter.value;
+    const numeros = [...new Set(radioItems.map(item => item.number))];
+    teamRadioDriverFilter.replaceChildren();
+    const todos = document.createElement("option");
+    todos.value = "all";
+    todos.textContent = "Todos os pilotos";
+    teamRadioDriverFilter.appendChild(todos);
+    numeros.forEach(numero => {
+      const perfil = obterPerfilRadio(numero);
+      const opcao = document.createElement("option");
+      opcao.value = numero;
+      opcao.textContent = `${perfil.code} · ${perfil.name}`;
+      teamRadioDriverFilter.appendChild(opcao);
+    });
+    teamRadioDriverFilter.value = numeros.includes(filtroAtual) ? filtroAtual : "all";
+  }
+
+  function renderizarListaRadio() {
+    if (!teamRadioList) return;
+    const filtro = teamRadioDriverFilter?.value || "all";
+    const filtrados = radioItems.filter(item => filtro === "all" || item.number === filtro);
+    teamRadioList.replaceChildren();
+    if (!filtrados.length) {
+      const vazio = document.createElement("p");
+      vazio.className = "team-radio-empty";
+      vazio.textContent = "Ainda não há áudios disponíveis para este filtro.";
+      teamRadioList.appendChild(vazio);
+      return;
+    }
+
+    const fragmento = document.createDocumentFragment();
+    filtrados.forEach(item => {
+      const perfil = obterPerfilRadio(item.number);
+      const cartao = document.createElement("article");
+      cartao.className = `team-radio-entry${item.key === radioAudioTrackKey && teamRadioAudio && !teamRadioAudio.paused ? " is-playing" : ""}`;
+      cartao.style.setProperty("--driver-color", perfil.color);
+
+      const avatar = document.createElement("span");
+      avatar.className = "team-radio-avatar";
+      avatar.textContent = perfil.code;
+      if (perfil.headshot) {
+        const imagem = document.createElement("img");
+        imagem.src = perfil.headshot;
+        imagem.alt = "";
+        imagem.loading = "lazy";
+        imagem.referrerPolicy = "no-referrer";
+        imagem.addEventListener("error", () => imagem.remove(), { once: true });
+        avatar.appendChild(imagem);
+      }
+
+      const copia = document.createElement("span");
+      copia.className = "team-radio-copy";
+      const nome = document.createElement("span");
+      nome.className = "team-radio-name";
+      nome.textContent = `${perfil.code} · ${perfil.name}`;
+      const meta = document.createElement("span");
+      meta.className = "team-radio-meta";
+      meta.textContent = `${perfil.team} · ${formatarHoraRadio(item.time)}`;
+      copia.append(nome, meta);
+
+      const onda = document.createElement("span");
+      onda.className = "team-radio-wave";
+      onda.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 10; i++) onda.appendChild(document.createElement("span"));
+
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "team-radio-play";
+      botao.dataset.radioKey = item.key;
+      const aReproduzir = item.key === radioAudioTrackKey && teamRadioAudio && !teamRadioAudio.paused;
+      botao.textContent = aReproduzir ? "Ⅱ" : "▶";
+      botao.setAttribute("aria-label", `${aReproduzir ? "Pausar" : "Reproduzir"} rádio de ${perfil.name}`);
+
+      cartao.append(avatar, copia, onda, botao);
+      fragmento.appendChild(cartao);
+    });
+    teamRadioList.appendChild(fragmento);
+  }
+
+  async function atualizarConsolaRadio(origem, feed, drivers = {}, driversOpenF1 = null, detalhe = "") {
+    const normalizados = origem === "worker" ? normalizarRadioWorker(feed) : normalizarRadioOpenF1(feed);
+    if (!normalizados.length && origem === "worker" && radioDataSource === "worker" && radioItems.length) {
+      teamRadioStatus.textContent = "A aguardar novas comunicações do Worker · a mostrar os últimos áudios recebidos.";
+      return;
+    }
+
+    if (radioDataSource && radioDataSource !== origem && !driversOpenF1?.length) radioOpenF1Drivers = [];
+    radioDataSource = origem;
+    radioItems = normalizados;
+    radioWorkerDrivers = drivers && typeof drivers === "object" ? (drivers.Drivers || drivers.drivers || drivers) : {};
+    if (Array.isArray(driversOpenF1) && driversOpenF1.length) radioOpenF1Drivers = driversOpenF1;
+    if (radioItems.length && !radioOpenF1Drivers.length) radioOpenF1Drivers = await obterDriversOpenF1();
+
+    const perfis = [...new Set(radioItems.map(item => item.number))].map(numero => {
+      const perfil = obterPerfilRadio(numero);
+      return [numero, perfil.code, perfil.name, perfil.team, perfil.color, perfil.headshot];
+    });
+    const assinatura = JSON.stringify([origem, radioItems.map(item => item.key), perfis]);
+    if (assinatura !== radioItemsSignature) {
+      radioItemsSignature = assinatura;
+      renderizarFiltroRadio();
+      renderizarListaRadio();
+    }
+    if (radioItems.length) {
+      const descricaoOrigem = origem === "worker" ? "Rádio em direto do Worker" : "Áudios OpenF1";
+      teamRadioStatus.textContent = `${descricaoOrigem}${detalhe ? ` · ${detalhe}` : ""} · ${radioItems.length} comunicação(ões)`;
+    } else {
+      teamRadioStatus.textContent = origem === "worker"
+        ? "Sem rádio do Worker neste momento; a procurar áudios OpenF1."
+        : "Não foram encontrados áudios na sessão atual nem nas sessões anteriores consultadas.";
+    }
+  }
+
+  async function reproduzirRadio(item) {
+    if (!teamRadioAudio) return;
+    if (item.key === radioAudioTrackKey && !teamRadioAudio.paused) {
+      teamRadioAudio.pause();
+      return;
+    }
+    radioAudioTrackKey = item.key;
+    teamRadioAudio.src = item.url;
+    renderizarListaRadio();
+    try {
+      await teamRadioAudio.play();
+    } catch (erro) {
+      console.error("Não foi possível reproduzir o áudio da rádio:", erro);
+      teamRadioStatus.textContent = "O navegador não conseguiu reproduzir este áudio. Tenta novamente ou verifica a ligação.";
+      renderizarListaRadio();
+    }
+  }
+
+  function configurarConsolaRadio() {
+    teamRadioDriverFilter?.addEventListener("change", renderizarListaRadio);
+    teamRadioList?.addEventListener("click", evento => {
+      const botao = evento.target.closest("[data-radio-key]");
+      if (!botao) return;
+      const item = radioItems.find(registo => registo.key === botao.dataset.radioKey);
+      if (item) reproduzirRadio(item);
+    });
+    teamRadioAudio?.addEventListener("play", () => {
+      teamRadioStatus.textContent = "A reproduzir comunicação de rádio.";
+      renderizarListaRadio();
+    });
+    teamRadioAudio?.addEventListener("pause", renderizarListaRadio);
+    teamRadioAudio?.addEventListener("ended", renderizarListaRadio);
+    teamRadioAudio?.addEventListener("error", () => {
+      console.error("Falha ao carregar o áudio Team Radio:", teamRadioAudio.error);
+      teamRadioStatus.textContent = "Não foi possível carregar este áudio de rádio.";
+      renderizarListaRadio();
+    });
+  }
+
+  async function carregarRadioFallback() {
+    const fallbackRadio = await obterRadioFallbackOpenF1();
+    const sessao = fallbackRadio.sessionKey && fallbackRadio.sessionKey !== "latest"
+      ? `sessão ${fallbackRadio.sessionKey}`
+      : "última sessão disponível";
+    await atualizarConsolaRadio("openf1", fallbackRadio.entries, {}, fallbackRadio.drivers, sessao);
   }
 
   function obterTodasSessoes(races) {
@@ -811,6 +1397,7 @@ document.addEventListener("DOMContentLoaded", function () {
       offsetX + (cx - minX) * escala,
       altura - (offsetY + (cy - minY) * escala)
     ]);
+    pontosCircuitoSvg = pontos;
 
     const [idx1, idx2] = divisoesSetores || calcularDivisoesPorDistancia(pontos);
     const pathBase = construirPath(pontos, true);
@@ -839,6 +1426,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <path d="${pathS3}" fill="none" stroke="#FACC15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="${meta[0].toFixed(1)}" cy="${meta[1].toFixed(1)}" r="10" fill="#E10600" stroke="#FFFFFF" stroke-width="3"/>
         ${marcadoresCurvas}
+        <g id="driver-markers"></g>
       </svg>
     `;
 
@@ -847,6 +1435,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     configurarPanZoom();
     aplicarTransformMapa(false);
+    renderizarMarcadoresRastreador();
+    iniciarAnimacaoRastreador();
   }
 
   async function carregarMapaCircuito(circuito, temporada) {
@@ -878,68 +1468,81 @@ document.addEventListener("DOMContentLoaded", function () {
       desenharSvgCircuito(resultado.coords, curvas, resultado.divisoesSetores);
     } catch (e) {
       console.error("Erro mapa:", e);
+      pontosCircuitoSvg = [];
       mapaPista.innerHTML = `<span style="color: var(--muted);">Não foi possível desenhar o traçado da pista.</span>`;
     }
   }
 
   async function carregarMeteorologia(lat, long) {
     try {
-      const url = `${URL_METEO}?latitude=${lat}&longitude=${long}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`;
+      const url = `${URL_METEO}?latitude=${lat}&longitude=${long}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m`;
       const resp = await fetch(url);
       if (!resp.ok) return;
       const data = await resp.json();
       if (data.current) {
-        tempAr.textContent = `${data.current.temperature_2m} °C`;
-        chuva.textContent = `${data.current.precipitation} mm`;
-        humidade.textContent = `${data.current.relative_humidity_2m} %`;
-        vento.textContent = `${data.current.wind_speed_10m} km/h`;
+        atualizarTemperatura(tempAr, tempArBar, data.current.temperature_2m, -10, 50);
+        atualizarHumidade(data.current.relative_humidity_2m);
+        atualizarChuva(data.current.precipitation);
+        atualizarVento(data.current.wind_speed_10m, data.current.wind_direction_10m);
       }
     } catch (e) {
       console.error("Erro meteorologia:", e);
     }
   }
 
+  function atualizarTemperatura(valorElemento, barraElemento, valor, minimo, maximo) {
+    if (valor == null || valor === "" || !Number.isFinite(Number(valor))) return;
+    const temperatura = Number(valor);
+    valorElemento.textContent = `${temperatura.toFixed(1)} °C`;
+    const percentual = Math.min(100, Math.max(0, ((temperatura - minimo) / (maximo - minimo)) * 100));
+    barraElemento.style.width = `${percentual}%`;
+    barraElemento.parentElement.setAttribute("aria-valuenow", String(temperatura));
+  }
+
+  function atualizarHumidade(valor) {
+    if (valor == null || valor === "" || !Number.isFinite(Number(valor))) return;
+    const humidadeAtual = Math.min(100, Math.max(0, Number(valor)));
+    humidade.textContent = `${Math.round(humidadeAtual)} %`;
+    humidadeBar.style.width = `${humidadeAtual}%`;
+    humidadeBar.parentElement.setAttribute("aria-valuenow", String(humidadeAtual));
+  }
+
+  function atualizarChuva(valor) {
+    if (valor == null || valor === "" || !Number.isFinite(Number(valor))) return;
+    const precipitacao = Math.max(0, Number(valor));
+    const molhado = precipitacao > 0;
+    chuva.textContent = `${precipitacao.toFixed(1)} mm`;
+    rainConditionLabel.textContent = molhado ? "PRECIPITAÇÃO DETETADA" : "PISTA SECA";
+    weatherRain.dataset.state = molhado ? "wet" : "dry";
+  }
+
+  function atualizarVento(velocidade, direcao) {
+    if (velocidade != null && velocidade !== "" && Number.isFinite(Number(velocidade))) {
+      vento.textContent = `${Number(velocidade).toFixed(1)} km/h`;
+    }
+    if (direcao == null || direcao === "" || !Number.isFinite(Number(direcao))) return;
+    const graus = ((Number(direcao) % 360) + 360) % 360;
+    const direcoes = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const pontoCardeal = direcoes[Math.round(graus / 45) % direcoes.length];
+    windDirectionIcon.style.transform = `rotate(${graus}deg)`;
+    windDirectionCaption.textContent = `${pontoCardeal} / ${Math.round(graus)}°`;
+  }
+
   async function carregarDadosOpenF1(localizacao) {
     let meteoCarregada = false;
     try {
-      const [weatherArr, controlArr] = await Promise.all([
-        pedirJsonOpenF1("/weather?session_key=latest"),
-        pedirJsonOpenF1("/race_control?session_key=latest")
-      ]);
+      const weatherArr = await pedirJsonOpenF1("/weather?session_key=latest");
 
       if (Array.isArray(weatherArr) && weatherArr.length > 0) {
         const validos = weatherArr.filter(w => w.track_temperature != null || w.air_temperature != null);
         const ultimo = validos.at(-1) || weatherArr.at(-1);
         if (ultimo) {
-          if (ultimo.air_temperature != null) tempAr.textContent = `${ultimo.air_temperature} °C`;
-          if (ultimo.track_temperature != null) tempPista.textContent = `${ultimo.track_temperature} °C`;
-          if (ultimo.rainfall != null) chuva.textContent = Number(ultimo.rainfall) > 0 ? "Com chuva" : "Sem chuva";
-          if (ultimo.humidity != null) humidade.textContent = `${ultimo.humidity} %`;
-          if (ultimo.wind_speed != null) vento.textContent = `${(Number(ultimo.wind_speed) * 3.6).toFixed(1)} km/h`;
+          if (ultimo.air_temperature != null) atualizarTemperatura(tempAr, tempArBar, ultimo.air_temperature, -10, 50);
+          if (ultimo.track_temperature != null) atualizarTemperatura(tempPista, tempPistaBar, ultimo.track_temperature, 0, 80);
+          if (ultimo.rainfall != null) atualizarChuva(ultimo.rainfall);
+          if (ultimo.humidity != null) atualizarHumidade(ultimo.humidity);
+          if (ultimo.wind_speed != null) atualizarVento(Number(ultimo.wind_speed) * 3.6, ultimo.wind_direction);
           meteoCarregada = true;
-        }
-      }
-
-      if (Array.isArray(controlArr) && controlArr.length > 0) {
-        const ultimas5 = controlArr.slice(-5).reverse();
-        listaDirecao.innerHTML = ultimas5.map(msg => {
-          const hora = new Date(msg.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-          const bandeira = msg.flag ? ` [${msg.flag}]` : "";
-          return `<li><small>${hora}${bandeira}</small>${msg.message}</li>`;
-        }).join(" ");
-
-        const destaques = controlArr
-          .filter(m => m.flag === "RED" || m.category === "SafetyCar" || (m.message && m.message.includes("INCIDENT")))
-          .slice(-4)
-          .reverse();
-
-        if (destaques.length > 0) {
-          listaResumo.innerHTML = destaques.map(d => {
-            const hora = new Date(d.date).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-            return `<li><small>${hora} — ${d.category}</small>${d.message}</li>`;
-          }).join("");
-        } else {
-          listaResumo.innerHTML = `<li>Sem bandeiras vermelhas ou Safety Car registados na última sessão.</li>`;
         }
       }
     } catch (e) {
@@ -961,6 +1564,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       let escolhida = sessoes.find(s => agora >= s.inicio && agora <= new Date(s.inicio.getTime() + s.duracaoMs + 15 * 60000));
       let emDireto = Boolean(escolhida);
+      sessaoEmDireto = emDireto;
 
       if (!escolhida) {
         escolhida = sessoes.find(s => s.inicio > agora) || sessoes.at(-1);
@@ -992,6 +1596,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  configurarRastreador();
+  configurarConsolaRadio();
   iniciarLive();
   atualizarLiveTiming();
   setInterval(atualizarLiveTiming, 15000);

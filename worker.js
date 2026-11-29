@@ -7,10 +7,12 @@ const CORS_HEADERS = {
 
 const LIVE_TIMING_ORIGIN = "https://livetiming.formula1.com";
 const FEED_FILES = {
-  timingData: "TimingData",
-  timingAppData: "TimingAppData",
-  drivers: "DriverList",
-  messages: "RaceControlMessages"
+  timingData: { name: "TimingData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  timingAppData: { name: "TimingAppData", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  drivers: { name: "DriverList", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  messages: { name: "RaceControlMessages", extensions: [".z.jsonStream", ".jsonStream", ".json"] },
+  position: { name: "Position", extensions: [".z.jsonStream", ".jsonStream"] },
+  radio: { name: "TeamRadio", extensions: [".z.jsonStream", ".jsonStream", ".json"] }
 };
 
 function respond(body, status = 200) {
@@ -36,42 +38,133 @@ function mergeObjects(previous, next) {
   return merged;
 }
 
-function parseFeed(text) {
+function obterCapturasRadio(feed) {
+  const radio = feed?.TeamRadio || feed?.teamRadio || feed;
+  const capturas = radio?.Captures || radio?.captures;
+  if (Array.isArray(capturas)) return capturas;
+  if (capturas && typeof capturas === "object") return Object.values(capturas);
+  return [];
+}
+
+function parseFeed(text, acumularHistoricoRadio = false) {
   const cleanText = text.replace(/^\uFEFF/, "").trim();
   if (!cleanText) return null;
 
+  const capturasRadio = new Map();
+  const guardarCapturasRadio = feed => {
+    if (!acumularHistoricoRadio) return;
+    obterCapturasRadio(feed).forEach(captura => {
+      if (!captura || typeof captura !== "object") return;
+      const chave = `${captura.Utc || captura.utc || ""}|${captura.RacingNumber || captura.racingNumber || ""}|${captura.Path || captura.path || ""}`;
+      capturasRadio.set(chave, captura);
+    });
+  };
+
+  let result = null;
   try {
-    return JSON.parse(cleanText);
+    result = JSON.parse(cleanText);
+    guardarCapturasRadio(result);
   } catch {
-    let result = null;
     for (const line of cleanText.split(/\r?\n/)) {
       const separator = line.indexOf("{");
       if (separator < 0) continue;
       try {
-        result = mergeObjects(result, JSON.parse(line.slice(separator)));
+        const packet = JSON.parse(line.slice(separator));
+        guardarCapturasRadio(packet);
+        result = mergeObjects(result, packet);
       } catch {
         continue;
       }
     }
-    return result;
   }
+
+  if (acumularHistoricoRadio && capturasRadio.size) {
+    const radio = result?.TeamRadio || result?.teamRadio || {};
+    result = {
+      ...result,
+      TeamRadio: { ...radio, Captures: [...capturasRadio.values()] }
+    };
+  }
+  return result;
 }
 
-async function fetchFeed(baseUrl, fileName) {
-  for (const extension of [".json", ".jsonStream"]) {
+async function decompressFeed(encoded) {
+  const base64 = encoded
+    .replace(/^\uFEFF/, "")
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const binary = atob(base64);
+  const compressed = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    compressed[index] = binary.charCodeAt(index);
+  }
+
+  const compressedStream = new Response(compressed).body;
+  const decompressedStream = compressedStream.pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Response(decompressedStream).text();
+}
+
+async function fetchFeed(baseUrl, fileName, extensions, acumularHistoricoRadio = false) {
+  for (const extension of extensions) {
     try {
       const response = await fetch(`${baseUrl}${fileName}${extension}`, {
         headers: { "User-Agent": "Pista Aberta Live Timing" },
         cf: { cacheTtl: 0, cacheEverything: false }
       });
       if (!response.ok) continue;
-      const data = parseFeed(await response.text());
+      const body = await response.text();
+      const text = extension === ".z.jsonStream" ? await decompressFeed(body) : body;
+      const data = parseFeed(text, acumularHistoricoRadio);
       if (data) return data;
     } catch {
       continue;
     }
   }
   return {};
+}
+
+function normalizarPosicoes(feed) {
+  const raiz = feed?.Position || feed?.position || feed || {};
+  const entradas = raiz.Entries || raiz.entries || raiz.Lines || raiz.lines || raiz;
+  if (!entradas || typeof entradas !== "object") return {};
+
+  const posicoes = {};
+  const lista = Array.isArray(entradas) ? entradas.entries() : Object.entries(entradas);
+  for (const [chave, valor] of lista) {
+    if (!valor || typeof valor !== "object") continue;
+    const entrada = valor.Position && typeof valor.Position === "object" ? valor.Position : valor;
+    const coordenada = campo => Number(entrada[campo] ?? entrada[campo.toLowerCase()] ?? NaN);
+    const X = coordenada("X");
+    const Y = coordenada("Y");
+    const Z = coordenada("Z");
+    if (![X, Y, Z].every(Number.isFinite)) continue;
+
+    const numero = String(entrada.RacingNumber || entrada.racingNumber || entrada.Number || chave);
+    posicoes[numero] = { X, Y, Z };
+  }
+  return posicoes;
+}
+
+function normalizarRadio(feed, session) {
+  const capturas = obterCapturasRadio(feed)
+    .filter(entry => entry && typeof entry === "object")
+    .map(entry => {
+      const Utc = String(entry.Utc || entry.utc || "");
+      const RacingNumber = String(entry.RacingNumber || entry.racingNumber || "");
+      const Path = String(entry.Path || entry.path || "");
+      if (!Path) return null;
+
+      const recordingUrl = /^https?:\/\//i.test(Path)
+        ? Path
+        : Path.startsWith("/")
+          ? `${LIVE_TIMING_ORIGIN}${Path}`
+          : `${session}${Path}`;
+      return { Utc, RacingNumber, Path, recordingUrl };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Date.parse(a.Utc || 0) - Date.parse(b.Utc || 0));
+  return capturas.slice(-20);
 }
 
 function findSessionPath(homepage) {
@@ -141,14 +234,16 @@ export default {
         session: null,
         drivers: {},
         timing: { data: {}, app: {} },
-        messages: {}
+        messages: {},
+        position: {},
+        radio: []
       }));
     }
 
     const feeds = await Promise.all(
-      Object.entries(FEED_FILES).map(async ([key, fileName]) => [
+      Object.entries(FEED_FILES).map(async ([key, feed]) => [
         key,
-        await fetchFeed(session, fileName)
+        await fetchFeed(session, feed.name, feed.extensions, key === "radio")
       ])
     );
     const data = Object.fromEntries(feeds);
@@ -161,7 +256,9 @@ export default {
         data: data.timingData,
         app: data.timingAppData
       },
-      messages: data.messages
+      messages: data.messages,
+      position: normalizarPosicoes(data.position),
+      radio: normalizarRadio(data.radio, session)
     }));
   }
 };
