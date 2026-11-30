@@ -226,6 +226,69 @@ document.addEventListener("DOMContentLoaded", function () {
     return celula;
   }
 
+  function segundosDiferenca(valor) {
+    const texto = String(valorFeed(valor) ?? "").trim();
+    if (!texto || texto === "—" || /LAPS?|VOLTA|(?:^|\s)\d+\s*L\b/i.test(texto)) return null;
+    const correspondencia = texto.match(/^[+]?\s*(\d+(?:[.,]\d+)?)\s*s?$/i);
+    if (!correspondencia) return null;
+    const segundos = Number(correspondencia[1].replace(",", "."));
+    return Number.isFinite(segundos) ? segundos : null;
+  }
+
+  function formatarDiferenca(valor) {
+    const texto = String(valorFeed(valor) ?? "").trim();
+    if (!texto || texto === "—") return null;
+
+    if (/LAPS?|VOLTA|(?:^|\s)\d+\s*L\b/i.test(texto)) {
+      const voltas = Math.max(1, Number(texto.match(/\d+/)?.[0]) || 1);
+      return `+${voltas} ${voltas === 1 ? "VOLTA" : "VOLTAS"}`;
+    }
+
+    const segundos = segundosDiferenca(texto);
+    return Number.isFinite(segundos) ? `+${segundos.toFixed(3)}s` : null;
+  }
+
+  function obterDiferencaParaLider(piloto, classificados) {
+    const lider = classificados.find(item => Number(item.position) === 1);
+    if (!lider) return "—";
+    if (piloto === lider) return "LÍDER";
+
+    const diferencaDireta = formatarDiferenca(piloto.gapToLeader);
+    if (diferencaDireta) return diferencaDireta;
+
+    const voltaLider = numeroDisponivel(lider?.lapNumber);
+    const voltaPiloto = numeroDisponivel(piloto.lapNumber);
+    if (voltaLider != null && voltaPiloto != null && voltaLider > voltaPiloto) {
+      const voltas = voltaLider - voltaPiloto;
+      return `+${voltas} ${voltas === 1 ? "VOLTA" : "VOLTAS"}`;
+    }
+
+    if (voltaLider != null && voltaLider === voltaPiloto) {
+      const inicioLider = Date.parse(lider.lapDateStart);
+      const inicioPiloto = Date.parse(piloto.lapDateStart);
+      const duracaoLider = numeroDisponivel(lider.lapDuration);
+      const duracaoPiloto = numeroDisponivel(piloto.lapDuration);
+      if ([inicioLider, inicioPiloto, duracaoLider, duracaoPiloto].every(Number.isFinite)) {
+        const fimLider = inicioLider + duracaoLider * 1000;
+        const fimPiloto = inicioPiloto + duracaoPiloto * 1000;
+        return `+${(Math.abs(fimPiloto - fimLider) / 1000).toFixed(3)}s`;
+      }
+    }
+
+    const indicePiloto = classificados.indexOf(piloto);
+    if (indicePiloto > 0) {
+      let totalSegundos = 0;
+      for (let indice = 1; indice <= indicePiloto; indice += 1) {
+        const segundos = segundosDiferenca(classificados[indice].intervalToAhead);
+        if (segundos == null) return "—";
+        totalSegundos += segundos;
+      }
+      return `+${totalSegundos.toFixed(3)}s`;
+    }
+
+    return "—";
+  }
+
   function renderizarClassificacao(classificados) {
     if (!classificados.length) {
       liveStandingsBody.replaceChildren();
@@ -290,7 +353,7 @@ document.addEventListener("DOMContentLoaded", function () {
       pneuCell.appendChild(infoPneu);
       tr.appendChild(pneuCell);
       adicionarCelula(tr, piloto.pitStops ?? "-", "live-pit-stops");
-      adicionarCelula(tr, piloto.gap, "live-gap");
+      adicionarCelula(tr, obterDiferencaParaLider(piloto, classificados), "live-gap");
       liveStandingsBody.appendChild(tr);
     });
   }
@@ -573,8 +636,9 @@ document.addEventListener("DOMContentLoaded", function () {
           ?? valorFeed(dados.NumberOfLaps ?? dados.CurrentLap ?? dados.LapNumber);
         const dadosPneu = calcularDadosPneu(stint, voltaAtual);
         const posicao = valorFeed(dados.ShowPosition ?? dados.Position);
-        const intervalo = valorFeed(dados.IntervalToPositionAhead);
-        const gap = intervalo || valorFeed(dados.GapToLeader) || (String(posicao) === "1" ? "Líder" : "—");
+        const intervalo = valorFeed(dados.IntervalToPositionAhead ?? dados.interval_to_position_ahead);
+        const gapToLeader = valorFeed(dados.GapToLeader ?? dados.gap_to_leader);
+        const ultimaVolta = voltas.get(String(numero));
         return {
           number: String(numero),
           position: posicao,
@@ -585,7 +649,11 @@ document.addEventListener("DOMContentLoaded", function () {
           compound: stint?.compound || stintTiming?.Compound || stintTiming?.compound || "",
           tyreAge: dadosPneu.tyreAge,
           pitStops: dadosPneu.pitStops,
-          gap
+          gapToLeader,
+          intervalToAhead: intervalo,
+          lapNumber: numeroDisponivel(voltaAtual),
+          lapDuration: numeroDisponivel(ultimaVolta?.lap_duration),
+          lapDateStart: ultimaVolta?.date_start
         };
       })
       .filter(piloto => piloto.position != null)
@@ -664,9 +732,6 @@ document.addEventListener("DOMContentLoaded", function () {
       const stint = stints.get(numero);
       const dadosPneu = calcularDadosPneu(stint, volta.lap_number);
       const duracaoVolta = Number(volta.lap_duration);
-      const tempoVolta = Number.isFinite(duracaoVolta) && duracaoVolta > 0
-        ? `${Math.floor(duracaoVolta / 60)}:${(duracaoVolta % 60).toFixed(3).padStart(6, "0")}`
-        : "—";
       return {
         number: numero,
         position: posicao.position ?? "—",
@@ -677,9 +742,10 @@ document.addEventListener("DOMContentLoaded", function () {
         compound: stint?.compound || "",
         tyreAge: dadosPneu.tyreAge,
         pitStops: dadosPneu.pitStops,
-        gap: tempoVolta,
+        gapToLeader: posicao.gap_to_leader ?? posicao.GapToLeader ?? volta.gap_to_leader ?? volta.GapToLeader,
         lapNumber: Number(volta.lap_number) || 0,
-        lapDuration: duracaoVolta
+        lapDuration: duracaoVolta,
+        lapDateStart: volta.date_start
       };
     }).sort((a, b) => (Number(a.position) || Infinity) - (Number(b.position) || Infinity));
   }

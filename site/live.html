@@ -324,6 +324,7 @@
       </div>
       <strong class="replay-current-lap" id="replay-current-lap">VOLTA —</strong>
       <span class="replay-clock" id="replay-clock">00:00 / 00:00</span>
+      <button class="race-drawer-toggle" id="race-drawer-toggle" type="button" aria-controls="race-drawer" aria-expanded="false">☰ Corridas</button>
     </div>
     <input id="replay-seek" class="replay-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Posição do replay" disabled>
   </section>
@@ -482,12 +483,12 @@
             <thead>
               <tr>
                 <th scope="col">Pos.</th>
-                <th scope="col" aria-label="Cor da equipa">Equipa</th>
+                <th scope="col" class="live-team-heading" aria-label="Cor da equipa">Equipa</th>
                 <th scope="col">Código</th>
                 <th scope="col" class="live-driver-heading">Piloto</th>
                 <th scope="col">Composto</th>
                 <th scope="col" class="live-pits-heading">Pits</th>
-                <th scope="col">Diferença / Tempo</th>
+                <th scope="col" class="live-gap-heading">Diferença / Tempo</th>
               </tr>
             </thead>
             <tbody id="live-standings-body">

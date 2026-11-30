@@ -63,7 +63,7 @@
   });
 
   wrap.appendChild(menu);
-  if (document.body.classList.contains("live-hud-page")) {
+  if (document.body.classList.contains("live-hud-page") && !document.getElementById("race-drawer-toggle")) {
     var raceDrawerToggle = document.createElement("button");
     raceDrawerToggle.className = "race-drawer-toggle";
     raceDrawerToggle.id = "race-drawer-toggle";
