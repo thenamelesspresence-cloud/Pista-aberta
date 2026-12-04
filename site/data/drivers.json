@@ -30,16 +30,6 @@
     "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GABBOR01_Gabriel_Bortoleto/gabbor01.png.transform/1col/image.png"
   },
   {
-    "number": 6,
-    "name": "Isack HADJAR",
-    "firstName": "Isack",
-    "lastName": "Hadjar",
-    "acronym": "HAD",
-    "team": "Red Bull Racing",
-    "teamColour": "#4781D7",
-    "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/I/ISAHAD01_Isack_Hadjar/isahad01.png.transform/1col/image.png"
-  },
-  {
     "number": 10,
     "name": "Pierre GASLY",
     "firstName": "Pierre",
@@ -70,16 +60,6 @@
     "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/K/ANDANT01_Kimi_Antonelli/andant01.png.transform/1col/image.png"
   },
   {
-    "number": 14,
-    "name": "Fernando ALONSO",
-    "firstName": "Fernando",
-    "lastName": "Alonso",
-    "acronym": "ALO",
-    "team": "Aston Martin",
-    "teamColour": "#229971",
-    "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/F/FERALO01_Fernando_Alonso/feralo01.png.transform/1col/image.png"
-  },
-  {
     "number": 16,
     "name": "Charles LECLERC",
     "firstName": "Charles",
@@ -88,16 +68,6 @@
     "team": "Ferrari",
     "teamColour": "#ED1131",
     "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CHALEC01_Charles_Leclerc/chalec01.png.transform/1col/image.png"
-  },
-  {
-    "number": 18,
-    "name": "Lance STROLL",
-    "firstName": "Lance",
-    "lastName": "Stroll",
-    "acronym": "STR",
-    "team": "Aston Martin",
-    "teamColour": "#229971",
-    "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANSTR01_Lance_Stroll/lanstr01.png.transform/1col/image.png"
   },
   {
     "number": 23,
@@ -128,6 +98,36 @@
     "team": "Racing Bulls",
     "teamColour": "#6C98FF",
     "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LIALAW01_Liam_Lawson/lialaw01.png.transform/1col/image.png"
+  },
+  {
+    "number": 34,
+    "name": "Jak CRAWFORD",
+    "firstName": "Jak",
+    "lastName": "Crawford",
+    "acronym": "CRA",
+    "team": "Aston Martin",
+    "teamColour": "#229971",
+    "headshot": ""
+  },
+  {
+    "number": 35,
+    "name": "Stoffel VANDOORNE",
+    "firstName": "Stoffel",
+    "lastName": "Vandoorne",
+    "acronym": "VAN",
+    "team": "Aston Martin",
+    "teamColour": "#229971",
+    "headshot": ""
+  },
+  {
+    "number": 36,
+    "name": "Ayumu IWASA",
+    "firstName": "Ayumu",
+    "lastName": "Iwasa",
+    "acronym": "IWA",
+    "team": "Red Bull Racing",
+    "teamColour": "#4781D7",
+    "headshot": ""
   },
   {
     "number": 41,
@@ -180,14 +180,14 @@
     "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CARSAI01_Carlos_Sainz/carsai01.png.transform/1col/image.png"
   },
   {
-    "number": 63,
-    "name": "George RUSSELL",
-    "firstName": "George",
-    "lastName": "Russell",
-    "acronym": "RUS",
+    "number": 72,
+    "name": "Frederik VESTI",
+    "firstName": "Frederik",
+    "lastName": "Vesti",
+    "acronym": "VES",
     "team": "Mercedes",
     "teamColour": "#00D7B6",
-    "headshot": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GEORUS01_George_Russell/georus01.png.transform/1col/image.png"
+    "headshot": ""
   },
   {
     "number": 77,
