@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Página de equipa — estilo "Pista Aberta" (fundo, hero, cartões de piloto, confronto)
+   A cor da equipa vem do JS em --eq / --eq-rgb / --eq-soft. O menu usa --team (vermelho).
+   ========================================================================== */
+:root {
+  --team: #E10600;
+  --eq: #2D9BF0; --eq-rgb: 45, 155, 240; --eq-soft: #6FB8F5;
+  --bg: #07080A; --panel: #14181D; --panel2: #1B2128; --ink: #F2F4F6; --muted: #9AA4AE; --line: #262E36;
+  color-scheme: dark; box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: #07080A; scroll-behavior: smooth; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; color: var(--ink);
+  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 17px; line-height: 1.5; }
+.wrap { width: min(1480px, calc(100% - 120px)); max-width: none; margin: 0 auto; padding: 0; }
+@media (max-width: 767px) { .wrap { width: calc(100% - 32px); } }
+.num { font-variant-numeric: tabular-nums; }
+.disp { font-style: italic; font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -.01em; line-height: .98; margin: 0; }
+
+/* ---------- Menu: igual ao da página inicial ----------
+   No topo é transparente e sem linha; ao fazer scroll ganha o fundo escuro com desfoque (a transição vem do navbar.js).
+   Estes valores repetem os do navbar.js e anulam a regra antiga que tingia o menu de vermelho nas páginas de equipa,
+   por isso o resultado é o mesmo mesmo que o navegador tenha em cache uma versão antiga do navbar.js. */
+body.pag-equipa .nav:not(.nav-scrolled) { background: rgba(8, 9, 13, 0) !important; border-bottom-color: transparent !important; box-shadow: none !important; }
+body.pag-equipa .nav.nav-scrolled { background: rgba(8, 9, 13, .82) !important; border-bottom-color: rgba(255, 255, 255, .1) !important; box-shadow: none !important; }
+
+/* ---------- Hero ---------- */
+.hero-equipa { position: relative; z-index: 1; min-height: clamp(280px, 18.5vw, 360px); display: flex; align-items: center; }
+/* a imagem do carro aparece inteira (sem recortes), encostada à direita, com as margens a esbater */
+.car-box { position: absolute; z-index: 0; right: 0; top: 50%; transform: translateY(-50%); width: min(58%, 1120px); pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%), linear-gradient(180deg, transparent 0, #000 14%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%), linear-gradient(180deg, transparent 0, #000 14%, #000 84%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.car-box img { display: block; width: 100%; height: auto; }
+/* reserva: carro antigo (vista de cima), mais pequeno */
+.car-box.reserva { top: 0; bottom: 0; transform: none; width: min(60%, 1000px); aspect-ratio: auto !important; background: radial-gradient(60% 70% at 62% 55%, rgba(var(--eq-rgb), .28), transparent 70%); }
+.car-box.reserva img { width: 100%; height: 100%; object-fit: contain; object-position: 60% 55%; padding: 40px 6% 30px 12%; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .7)); }
+.hero-in { position: relative; z-index: 1; display: flex; align-items: center; gap: 30px; padding: 52px 0 34px; }
+.voltar { position: absolute; z-index: 5; top: 4px; left: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #9AA4AE; text-decoration: none; }
+.voltar:hover { color: #fff; }
+.logo-box { flex: none; display: grid; place-items: center; height: clamp(88px, 7vw, 128px); min-width: 90px; pointer-events: none; }
+.logo-box { font-size: clamp(34px, 3vw, 56px); font-weight: 900; font-style: italic; color: var(--eq-soft); }
+.logo-box img { display: block; pointer-events: none; height: 100%; width: auto; max-width: 260px; filter: drop-shadow(0 0 20px rgba(var(--eq-rgb), .55)); }
+/* o logótipo cresce para a esquerda, nunca para o traço do título */
+.logo-box img { transform-origin: right center; }
+.titulo-equipa { position: relative; padding: 4px 0 4px 28px; }
+.titulo-equipa::before { content: ""; position: absolute; left: 0; top: -8px; bottom: -8px; width: 3px; background: var(--eq); box-shadow: 0 0 12px rgba(var(--eq-rgb), .8); }
+.titulo-equipa h1 { white-space: nowrap; margin: 0; font-size: clamp(44px, 5.4vw, 92px); font-weight: 900; font-style: italic; font-stretch: 125%; text-transform: uppercase; line-height: .95; letter-spacing: -.01em; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, .6); }
+.slogan { display: block; width: max-content; max-width: 100%; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .28); font-size: clamp(11px, .9vw, 14px); font-weight: 700; letter-spacing: .34em; text-transform: uppercase; color: #C3CAD1; }
+.slogan[hidden] { display: none; }
+
+/* ---------- Blocos ---------- */
+.conteudo { position: relative; z-index: 1; flex: 1 0 auto; padding-bottom: 56px; }
+.bloco { margin: 0 0 40px; }
+.bloco h2 { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; font-size: clamp(22px, 2.2vw, 32px); font-weight: 900; font-style: italic; font-stretch: 125%; text-transform: uppercase; letter-spacing: .005em; line-height: 1.05; color: #fff; }
+.bloco h2::before { content: ""; flex: none; width: 38px; height: 4px; background: var(--eq); transform: skewX(-24deg); box-shadow: 0 0 14px rgba(var(--eq-rgb), .8); }
+
+/* painéis em vidro com contorno na cor da equipa */
+.identidade, .historia-painel, .piloto, .h2h-painel {
+  position: relative; border: 1px solid rgba(var(--eq-rgb), .62); border-radius: 18px; backdrop-filter: blur(6px);
+  background: radial-gradient(80% 140% at 0% 50%, rgba(var(--eq-rgb), .20), transparent 70%), linear-gradient(135deg, rgba(var(--eq-rgb), .10), rgba(8, 9, 12, .86) 55%);
+  box-shadow: 0 0 0 1px rgba(var(--eq-rgb), .16), 0 0 30px rgba(var(--eq-rgb), .22), 0 16px 40px rgba(0, 0, 0, .55);
+}
+
+/* identidade */
+.identidade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: hidden; }
+.identidade > div { display: flex; flex-direction: column; gap: 6px; padding: 20px 24px; min-width: 0; }
+.identidade > div + div { border-left: 1px solid rgba(255, 255, 255, .10); }
+.identidade span { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #B3BBC4; }
+.identidade strong { font-size: 18px; font-weight: 800; line-height: 1.25; color: #fff; }
+.identidade strong.num { font-size: 40px; font-style: italic; font-stretch: 118%; line-height: 1.05; color: var(--eq-soft); text-shadow: 0 0 20px rgba(var(--eq-rgb), .5); }
+
+/* história */
+.historia-painel { padding: 22px 28px; overflow: hidden; }
+.historia-painel::after { content: ""; position: absolute; right: 24px; top: 50%; width: 300px; height: 150%; transform: translateY(-50%); background: var(--logo) center / contain no-repeat; opacity: .14; pointer-events: none; }
+.historia-painel p { position: relative; z-index: 1; margin: 0; max-width: 1100px; font-size: 17px; line-height: 1.55; color: #E3E7EB; }
+
+/* ---------- Pilotos ---------- */
+.pilotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.piloto { min-height: 262px; overflow: hidden; display: flex; align-items: center; }
+.retrato { position: absolute; z-index: 1; left: 0; bottom: 0; height: 100%; width: 230px; object-fit: cover; object-position: center top; pointer-events: none; }
+.piloto:nth-child(2) .retrato { left: auto; right: 0; }
+/* o retrato esbate na margem de dentro do cartão (serve para recortes com fundo e para PNG transparentes) */
+.retrato { -webkit-mask-image: linear-gradient(90deg, #000 60%, transparent 100%); mask-image: linear-gradient(90deg, #000 60%, transparent 100%); }
+.piloto:nth-child(2) .retrato { -webkit-mask-image: linear-gradient(270deg, #000 60%, transparent 100%); mask-image: linear-gradient(270deg, #000 60%, transparent 100%); }
+.piloto-corpo { position: relative; z-index: 2; width: 100%; padding: 26px 28px 24px; }
+.piloto:has(.retrato) .piloto-corpo { padding-left: 240px; }
+.piloto:nth-child(2):has(.retrato) .piloto-corpo { padding-left: 28px; padding-right: 240px; }
+.piloto-nome { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.numero { flex: none; display: inline-grid; place-items: center; min-width: 58px; height: 44px; padding: 0 14px; font-size: 27px; font-weight: 900; font-style: italic; font-stretch: 118%; line-height: 1; color: var(--eq-ink, #fff);
+  background: linear-gradient(135deg, var(--eq), rgba(var(--eq-rgb), .55)); clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); font-variant-numeric: tabular-nums; }
+.piloto h3 { margin: 0; font-size: clamp(22px, 1.9vw, 30px); font-weight: 900; font-style: italic; font-stretch: 125%; text-transform: uppercase; line-height: 1.05; color: #fff; }
+.piloto .sub { font-size: 15px; color: #C3CAD1; }
+.chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; max-width: 440px; }
+.chip { padding: 9px 10px 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; background: rgba(8, 10, 14, .72); font-size: 11px; line-height: 1.2; color: #B3BBC4; min-width: 0; }
+.chip b { display: block; margin-bottom: 2px; font-size: 21px; font-weight: 800; font-style: italic; color: #fff; }
+.chip.pts-sim { border-color: rgba(var(--eq-rgb), .45); }
+.chip.pts-sim b { color: var(--eq-soft); }
+
+/* ---------- Confronto direto ---------- */
+.h2h-painel { overflow: hidden; }
+.h2h-painel .carregar { padding: 24px; margin: 0; color: var(--muted); }
+.h2h-grid { display: grid; grid-template-columns: clamp(220px, 24%, 340px) minmax(0, 1fr); }
+.h2h-logo { display: grid; place-items: center; padding: 18px; border-right: 1px solid rgba(var(--eq-rgb), .35);
+  background: radial-gradient(90% 80% at 50% 50%, rgba(var(--eq-rgb), .28), transparent 75%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 5px), rgba(8, 9, 12, .6); }
+.h2h-logo { position: relative; overflow: hidden; }
+.h2h-logo { min-height: 280px; }
+/* o logótipo ocupa o quadrado todo (com uma margem de 22px) */
+.h2h-logo img { position: absolute; top: 22px; left: 22px; width: calc(100% - 44px); height: calc(100% - 44px); max-width: none; max-height: none; object-fit: contain; filter: drop-shadow(0 0 18px rgba(var(--eq-rgb), .6)); }
+.h2h-logo.com-foto { padding: 0; background: none; }
+.h2h-logo.com-foto img.foto { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; filter: none; }
+.h2h-corpo { padding: 24px 36px 20px; min-width: 0; }
+.h2h-nomes { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: clamp(14px, 1.2vw, 18px); font-weight: 900; font-style: italic; font-stretch: 118%; text-transform: uppercase; }
+.h2h-nomes .eq { color: var(--eq-soft); }
+.h2h-linha { margin-bottom: 14px; }
+.h2h-linha .titulo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 12px; }
+.h2h-linha .titulo b { font-size: 26px; font-weight: 900; font-style: italic; color: #fff; }
+.h2h-linha .titulo b:last-child { text-align: right; }
+.h2h-linha .titulo span { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #B3BBC4; text-align: center; }
+.barra { display: flex; height: 12px; margin-top: 6px; border-radius: 999px; overflow: hidden; background: #2A2F38; }
+.barra .a { background: linear-gradient(90deg, var(--eq), var(--eq-soft)); box-shadow: 0 0 14px rgba(var(--eq-rgb), .6); }
+.barra .b { background: linear-gradient(90deg, #5B626D, #8A919B); }
+.nota { margin-top: 6px; font-size: 12px; color: #9AA4AE; }
+
+/* ---------- Rodapé (igual ao do calendário/index) ---------- */
+.eq-footer { position: relative; z-index: 1; margin-top: auto; overflow: hidden; background: url("img/logos/calendario/rodape-fundo.webp") center / cover no-repeat, #050507; }
+.eq-credits { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 0; font-size: 12px; line-height: 1.5; color: #6F7882; }
+.eq-footer-inner { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.eq-footer-brand { display: flex; align-items: baseline; gap: 16px; }
+.eq-footer-brand strong { font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 17px; color: #fff; }
+.eq-footer-brand span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #9CA3AF; }
+.eq-f1-mark { font-style: italic; font-weight: 900; font-size: 28px; letter-spacing: -.04em; color: #E10600; }
+.eq-footer-inner p { margin: 0; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #9CA3AF; }
+.erro { color: #9AA4AE; }
+
+/* ---------- Ecrãs menores ---------- */
+@media (max-width: 1100px) {
+  .identidade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .identidade > div:nth-child(4) { border-left: 0; }
+  .identidade > div:nth-child(n+4) { border-top: 1px solid rgba(255, 255, 255, .10); }
+  .pilotos { grid-template-columns: 1fr; }
+  .piloto:nth-child(2) .retrato { left: 0; right: auto; }
+  .piloto:nth-child(2):has(.retrato) .piloto-corpo { padding-left: 240px; padding-right: 28px; }
+}
+@media (max-width: 767px) {
+  .hero-in { flex-direction: column; align-items: flex-start; gap: 16px; padding: 56px 0 28px; }
+  .car-box { width: 100%; opacity: .5; top: auto; bottom: 0; transform: none; }
+  .car-box.reserva { top: 0; }
+  .titulo-equipa { padding-left: 18px; }
+  .logo-box img { transform-origin: left center; }
+  .identidade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .identidade > div { padding: 16px 18px; }
+  .identidade > div:nth-child(n) { border-left: 0; border-top: 1px solid rgba(255, 255, 255, .10); }
+  .identidade > div:nth-child(-n+2) { border-top: 0; }
+  .identidade > div:nth-child(even) { border-left: 1px solid rgba(255, 255, 255, .10); }
+  .historia-painel { padding: 18px; }
+  .piloto { min-height: 0; }
+  .retrato { width: 150px; }
+  .piloto:has(.retrato) .piloto-corpo, .piloto:nth-child(2):has(.retrato) .piloto-corpo { padding: 20px 18px 20px 160px; }
+  .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h2h-grid { grid-template-columns: 1fr; }
+  .h2h-logo { display: none; }
+  .h2h-corpo { padding: 18px; }
+  .eq-credits, .eq-footer-inner { width: calc(100% - 32px); }
+  .eq-footer-inner { flex-direction: column; text-align: center; }
+  .eq-footer-brand { flex-direction: column; align-items: center; gap: 4px; }
+}
+
+/* ===== FUNDO ÚNICO (bloco igual em todos os CSS) ===== */
+html { background: #07080a !important; scrollbar-gutter: stable; }
+html body { background: transparent !important; }
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: url("img/logos/Home/fundo-home.webp") center top / cover no-repeat;
+}

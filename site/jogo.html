@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0D10">
+  <title>Volta Aberta · Jogo de Corrida</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=Inter:wght@400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="jogo.css">
+</head>
+<body class="game-page">
+  <header class="nav"></header>
+
+  <main class="game-shell">
+    <header class="game-heading">
+      <div>
+        <p class="game-kicker">PISTA ABERTA · MODO CORRIDA</p>
+        <h1>Volta <em>Aberta</em></h1>
+      </div>
+      <p class="game-subtitle">Constrói a tua carreira, desenvolve o carro e disputa cada fim de semana.</p>
+    </header>
+
+    <section class="career-hub" id="career-hub" aria-labelledby="career-heading">
+      <header class="career-hub-heading">
+        <div>
+          <p class="game-kicker">VOLTA ABERTA · GESTÃO E COMPETIÇÃO</p>
+          <h2 id="career-heading">Hub da <em>Carreira</em></h2>
+        </div>
+        <div class="career-hub-tools">
+          <label class="game-difficulty-picker" for="ai-difficulty">
+            <span>DIFICULDADE DA IA</span>
+            <select id="ai-difficulty">
+              <option value="beginner">Iniciante</option>
+              <option value="competitive" selected>Competitivo</option>
+              <option value="legend">Lenda</option>
+            </select>
+          </label>
+          <span class="career-save-indicator" id="career-save-status" role="status" aria-live="polite">A carreira guarda-se automaticamente.</span>
+        </div>
+      </header>
+
+      <section class="career-create-panel" id="career-create-panel" aria-labelledby="career-create-title" hidden>
+        <div>
+          <p class="career-eyebrow">O TEU LUGAR NA GRELHA</p>
+          <h3 id="career-create-title">Cria o teu piloto</h3>
+          <p>Assina com uma equipa, define o teu objetivo e começa a temporada com 23 etapas.</p>
+        </div>
+        <form class="career-create-form" id="career-create-form">
+          <label for="career-driver-name">Nome do piloto
+            <input id="career-driver-name" name="driverName" maxlength="24" minlength="2" required autocomplete="name" placeholder="Ex.: Alex Costa">
+          </label>
+          <label for="career-driver-acronym">Sigla
+            <input id="career-driver-acronym" name="acronym" maxlength="3" minlength="2" required pattern="[A-Za-z0-9]{2,3}" placeholder="Ex.: ACO">
+          </label>
+          <label for="career-team-select">Equipa inicial
+            <select id="career-team-select" name="teamId" required></select>
+          </label>
+          <button class="game-primary-button" type="submit">ASSINAR CONTRATO</button>
+        </form>
+      </section>
+
+      <div class="career-dashboard" id="career-dashboard" hidden>
+        <section class="career-overview-grid">
+          <article class="career-card career-event-card">
+            <div class="career-card-topline">
+              <span class="career-eyebrow" id="career-season-label">TEMPORADA 1 · ETAPA 1 / 23</span>
+              <span class="career-event-tag" id="career-event-format">CORRIDA</span>
+            </div>
+            <h3 id="career-event-title">Serra do Atlântico</h3>
+            <p class="career-event-location" id="career-event-location">Portugal</p>
+            <p class="career-objective" id="career-objective"></p>
+            <div class="career-session-actions" id="career-session-actions">
+              <button class="game-primary-button" id="career-hotlap" type="button">FAZER VOLTA DE QUALIFICAÇÃO</button>
+              <button class="game-secondary-button" id="career-simulate-qualifying" type="button">SIMULAR QUALIFICAÇÃO</button>
+              <button class="game-primary-button" id="career-start-sprint" type="button" hidden>INICIAR SPRINT</button>
+              <button class="game-primary-button" id="career-start-race" type="button" hidden>INICIAR CORRIDA PRINCIPAL</button>
+            </div>
+            <p class="career-last-result" id="career-last-result" aria-live="polite"></p>
+            <div class="career-season-complete" id="career-season-complete" hidden>
+              <strong>Temporada concluída</strong>
+              <p id="career-season-summary"></p>
+              <div id="career-contract-offers"></div>
+              <button class="game-primary-button" id="career-new-season" type="button">INICIAR NOVA TEMPORADA</button>
+            </div>
+          </article>
+
+          <article class="career-card career-driver-card">
+            <div class="career-card-topline">
+              <span class="career-eyebrow">GARAGEM</span>
+              <span class="career-team-chip" id="career-team-name"></span>
+            </div>
+            <h3 id="career-driver-display"></h3>
+            <div class="career-stats">
+              <div><span>REPUTAÇÃO</span><strong id="career-reputation">50 / 100</strong></div>
+              <div><span>PRESTÍGIO</span><strong id="career-prestige">10 / 100</strong></div>
+              <div><span>PESQUISA</span><strong id="career-research">0 RP</strong></div>
+            </div>
+            <div class="career-upgrades">
+              <div class="career-card-topline">
+                <span class="career-eyebrow">I&D · NÍVEL 1–10</span>
+                <span id="career-upgrade-access">Pedidos prioritários a partir de 60 de reputação</span>
+              </div>
+              <div id="career-upgrade-list"></div>
+            </div>
+          </article>
+        </section>
+
+        <section class="career-data-grid">
+          <article class="career-card career-calendar-card">
+            <div class="career-card-topline">
+              <div>
+                <span class="career-eyebrow">CALENDÁRIO</span>
+                <h3>23 etapas</h3>
+              </div>
+              <span class="career-muted">Sprint assinalada a amarelo</span>
+            </div>
+            <ol class="career-calendar" id="career-calendar"></ol>
+          </article>
+          <article class="career-card">
+            <div class="career-card-topline">
+              <div>
+                <span class="career-eyebrow">CAMPEONATO</span>
+                <h3>Pilotos</h3>
+              </div>
+            </div>
+            <ol class="career-standings" id="career-driver-standings"></ol>
+          </article>
+          <article class="career-card">
+            <div class="career-card-topline">
+              <div>
+                <span class="career-eyebrow">CAMPEONATO</span>
+                <h3>Construtores</h3>
+              </div>
+            </div>
+            <ol class="career-standings" id="career-team-standings"></ol>
+          </article>
+        </section>
+
+      </div>
+      <footer class="career-backup-bar">
+        <span>Guarda automaticamente ou recupera um backup .json.</span>
+        <div>
+          <button class="game-secondary-button" id="career-export" type="button">EXPORTAR .JSON</button>
+          <button class="game-secondary-button" id="career-import-trigger" type="button">IMPORTAR BACKUP</button>
+          <input id="career-import-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </footer>
+    </section>
+
+    <div class="game-layout" id="game-layout" hidden>
+      <section class="game-track-panel" aria-label="Circuito e corrida">
+        <div class="game-track-heading">
+          <div>
+            <span class="game-track-label">CALENDÁRIO · 23 CIRCUITOS</span>
+            <strong id="selected-circuit-name">Serra do Atlântico</strong>
+          </div>
+          <div class="game-track-tools">
+            <label class="game-circuit-picker" for="circuit-select">
+              <span>PISTA</span>
+              <select id="circuit-select" aria-label="Selecionar circuito"></select>
+            </label>
+            <button class="game-camera-button" id="camera-cycle" type="button" aria-label="Alternar câmara, tecla C">
+              <span id="camera-label">CHASE CAM</span><kbd>C</kbd>
+            </button>
+            <span class="game-session-state" id="race-state">PRONTO PARA ARRANCAR</span>
+          </div>
+        </div>
+        <div class="game-canvas-wrap">
+          <canvas id="race-canvas" width="1280" height="800" tabindex="0" aria-label="Jogo de corrida tridimensional">
+            O navegador não suporta WebGL.
+          </canvas>
+          <div class="game-start-overlay" id="game-overlay">
+            <div class="game-start-card">
+              <span class="game-start-mark" aria-hidden="true">PA</span>
+              <p class="game-kicker" id="weekend-label">3 VOLTAS · 21 RIVAIS</p>
+              <h2 id="overlay-title">A grelha está pronta.</h2>
+              <p id="overlay-copy">22 carros na grelha. Espera pelas cinco luzes e acelera em ponto-morto para preparar as RPM. Usa WASD ou as setas para conduzir, Espaço para DRS, Shift para ERS e B para pedir uma paragem.</p>
+              <section class="game-result-panel" id="race-result-panel" aria-live="polite" hidden>
+                <div class="game-podium" id="race-podium" aria-label="Pódio da corrida"></div>
+                <p class="game-result-summary" id="race-result-summary"></p>
+                <div class="game-result-table-wrap">
+                  <table class="game-result-table">
+                    <thead>
+                      <tr><th>POS</th><th>PILOTO / EQUIPA</th><th>PTS</th></tr>
+                    </thead>
+                    <tbody id="race-result-rows"></tbody>
+                  </table>
+                </div>
+              </section>
+              <button class="game-primary-button" id="start-race" type="button">INICIAR CORRIDA</button>
+            </div>
+          </div>
+          <div class="pit-stop-overlay" id="pit-overlay" hidden>
+            <section class="pit-stop-card" aria-labelledby="pit-title">
+              <p class="game-kicker">PIT WALL · ESTRATÉGIA</p>
+              <h2 id="pit-title">Paragem nas boxes</h2>
+              <p id="pit-copy">Escolhe o composto para a próxima parte da corrida.</p>
+              <div id="pit-select-panel">
+                <label class="pit-compound-label" for="pit-compound">NOVO COMPOSTO</label>
+                <select id="pit-compound"></select>
+                <button class="game-primary-button" id="pit-start-service" type="button">INICIAR TROCA</button>
+              </div>
+              <div id="pit-reflex-panel" hidden>
+                <p>Carrega quando o marcador passar pela zona verde.</p>
+                <button class="pit-reflex-track" id="pit-reflex-track" type="button" aria-label="Parar o marcador na zona verde">
+                  <span class="pit-reflex-zone" id="pit-reflex-zone"></span>
+                  <span class="pit-reflex-marker" id="pit-reflex-marker"></span>
+                </button>
+                <span class="pit-result" id="pit-result">Tempo de paragem: --</span>
+              </div>
+              <div id="pit-service-panel" hidden>
+                <p id="pit-service-message">A equipa está a trocar os pneus.</p>
+                <span class="pit-result" id="pit-service-time">4.5 s</span>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="game-key-guide" aria-label="Controlos">
+          <span><kbd>W</kbd><kbd>↑</kbd> Acelerar</span>
+          <span><kbd>S</kbd><kbd>↓</kbd> Travar</span>
+          <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Virar</span>
+          <span><kbd>ESPAÇO</kbd> DRS</span>
+          <span><kbd>SHIFT</kbd> ERS</span>
+          <span><kbd>B</kbd> Boxes</span>
+          <span><kbd>C</kbd> Câmara</span>
+          <span><kbd>ESC</kbd> Pausa</span>
+        </div>
+      </section>
+
+      <aside class="game-sidebar" aria-label="Painel da corrida">
+        <section class="game-hud-card game-speed-card">
+          <div class="game-card-heading">
+            <span>VELOCIDADE</span>
+            <span class="game-live-dot" aria-hidden="true"></span>
+          </div>
+          <p class="game-speed"><strong id="speed-value">0</strong><span>km/h</span></p>
+          <div class="game-speed-track" aria-hidden="true"><span id="speed-bar"></span></div>
+          <div class="game-hud-pair">
+            <span>POSIÇÃO</span>
+            <strong id="position-value">P5 / 5</strong>
+          </div>
+        </section>
+
+        <section class="game-hud-card game-lap-card">
+          <div class="game-card-heading">
+            <span>PROGRESSO</span>
+            <span id="lap-fraction">01 / 03</span>
+          </div>
+          <p class="game-lap-value">VOLTA <strong id="lap-value">01</strong></p>
+          <div class="game-hud-pair">
+            <span>CRONÓMETRO</span>
+            <strong class="game-mono" id="race-clock">00:00.000</strong>
+          </div>
+          <div class="game-hud-pair">
+            <span>VOLTA ATUAL</span>
+            <strong class="game-mono" id="lap-clock">00:00.000</strong>
+          </div>
+          <div class="game-hud-pair">
+            <span>MELHOR VOLTA</span>
+            <strong class="game-mono" id="best-lap">--:--.---</strong>
+          </div>
+        </section>
+
+        <section class="game-hud-card game-energy-card">
+          <div class="game-card-heading">
+            <span>SISTEMAS</span>
+            <span id="traction-state">PISTA LIVRE</span>
+          </div>
+          <div class="game-system-row">
+            <strong class="game-system-label">DRS</strong>
+            <span class="game-system-status" id="drs-status">FORA DA ZONA</span>
+          </div>
+          <div class="game-system-row">
+            <strong class="game-system-label game-ers-label">ERS</strong>
+            <span class="game-system-status" id="ers-status">100%</span>
+          </div>
+          <div class="game-energy-track" role="meter" aria-label="Energia ERS" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span id="ers-bar"></span>
+          </div>
+          <p class="game-energy-help">Mantém Shift para usar energia extra. A bateria recupera ao levantar o acelerador ou travar.</p>
+        </section>
+
+        <section class="game-hud-card game-strategy-card">
+          <div class="game-card-heading">
+            <span>ESTRATÉGIA</span>
+            <span id="weather-status">TEMPO SECO</span>
+          </div>
+          <div class="game-hud-pair">
+            <span>HUMIDADE</span>
+            <strong id="weather-humidity">0%</strong>
+          </div>
+          <div class="game-energy-track weather-track" role="meter" aria-label="Humidade da pista" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="weather-bar"></span>
+          </div>
+          <div class="game-hud-pair">
+            <span>PNEU</span>
+            <strong id="tyre-name">MACIO C5</strong>
+          </div>
+          <div class="game-hud-pair">
+            <span>DESGASTE</span>
+            <strong id="tyre-wear-value">0%</strong>
+          </div>
+          <div class="game-energy-track tyre-track" role="meter" aria-label="Desgaste dos pneus" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="tyre-wear-bar"></span>
+          </div>
+          <p class="game-rule-status" id="compound-rule-status" hidden></p>
+          <button class="game-secondary-button pit-call-button" id="pit-call" type="button" disabled>PEDIR PARAGEM · B</button>
+        </section>
+
+        <section class="game-hud-card game-rivals-card">
+          <div class="game-card-heading">
+            <span>CLASSIFICAÇÃO</span>
+            <span>AO VIVO</span>
+          </div>
+          <ol class="game-standings" id="race-standings"></ol>
+        </section>
+
+        <div class="game-actions">
+          <button class="game-secondary-button" id="audio-toggle" type="button" aria-pressed="true">SOM: LIGADO</button>
+          <button class="game-secondary-button" id="pause-race" type="button" disabled>PAUSAR</button>
+          <button class="game-secondary-button" id="reset-race" type="button">REINICIAR</button>
+        </div>
+        <p class="game-announcement" id="game-announcement" role="status" aria-live="polite">Carrega em Iniciar Corrida quando estiveres pronto.</p>
+      </aside>
+    </div>
+    <footer class="game-footer">Protótipo de condução arcade · Sem logótipos ou equipas oficiais</footer>
+  </main>
+
+  <script src="navbar.js"></script>
+  <script src="equipas-data.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="./jogo/main.js"></script>
+<script src="rodape.js"></script>
+</body>
+</html>

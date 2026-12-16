@@ -12,26 +12,72 @@
 :root{--team:#E10600;--bg:#0B0D10;--panel:#14181D;--panel2:#1B2128;--ink:#F2F4F6;--muted:#9AA4AE;--line:#262E36;color-scheme:dark}
 html,body{background:#0B0D10;color:#F2F4F6}
 </style>
-<link rel="stylesheet" href="equipas.css?v=6">
+<link rel="stylesheet" href="equipas.css?v=7">
 </head>
-<body>
+<body class="pag-equipas">
 <header class="nav"></header>
 
-<main class="wrap">
-  <div class="page-head">
-    <h1>Equipas</h1>
-    <small>11 equipas, 22 pilotos na grelha de 2026</small>
-  </div>
-  <div class="livery" id="livery" aria-hidden="true"></div>
-  <div class="tiles" id="grelha"></div>
+<main>
+  <section class="eq-hero">
+    <div class="wrap">
+      <div class="eq-hero-text">
+        <p class="eq-kicker">Todas as equipas da Fórmula 1</p>
+        <h1>Equipas</h1>
+        <p class="eq-sub">Paixão, velocidade e rivalidade.<br>Conhece todas as equipas da grelha de 2026.</p>
+      </div>
+    </div>
+    <div class="eq-car" aria-hidden="true"><img src="img/logos/Home/equipas-carro.webp" alt=""></div>
+  </section>
+
+  <section class="wrap eq-lista" aria-label="Lista de equipas">
+    <div class="eq-grid" id="grelha"></div>
+  </section>
 </main>
 
-<footer class="rodape"><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
+<footer class="eq-footer">
+  <div class="eq-footer-in">
+    <div class="eq-footer-brand"><strong>Pista Aberta</strong><span>Tudo sobre a Fórmula 1</span></div>
+    <span class="eq-f1" aria-label="F1">F1</span>
+    <p>Velocidade · Estratégia · Emoção</p>
+  </div>
+  <p class="eq-legal">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</p>
+</footer>
 
 <script src="navbar.js"></script>
 <script src="equipas-data.js?v=6"></script>
 <script>
-  // luminosidade da cor: decide se o texto sobre o bloco é escuro ou branco
+  // Ordem dos cartões, ficheiro do logótipo e cores de cada equipa.
+  //   cor  = cor principal (o brilho do canto do cartão)
+  //   cor2 = cor de apoio (a linha de luz que acompanha o canto), quando a equipa tem uma segunda cor marcante
+  // Para mudar um tom, basta trocar o código hexadecimal aqui.
+  var PASTA = "img/logos/Home/Equipas-home/";
+  var CARTOES = [
+    { slug: "mclaren",      ficheiro: "01-mclaren.png",      cor: "#FF8000" },                      // laranja papaya
+    { slug: "mercedes",     ficheiro: "02-mercedes.png",     cor: "#27F4D2", cor2: "#C9D1D9" },     // verde-azulado Petronas + prata
+    { slug: "red-bull",     ficheiro: "03-red-bull.png",     cor: "#2C47E0", cor2: "#FFC906" },     // azul escuro + amarelo do sol
+    { slug: "ferrari",      ficheiro: "04-ferrari.png",      cor: "#E8002D", cor2: "#FFE500" },     // vermelho Ferrari + amarelo Modena
+    { slug: "aston-martin", ficheiro: "05-aston-martin.png", cor: "#0A8F63", cor2: "#CEDC00" },     // verde corrida + lima
+    { slug: "alpine",       ficheiro: "06-alpine.png",       cor: "#0093DD", cor2: "#FF87BC" },     // azul Alpine + rosa
+    { slug: "haas",         ficheiro: "07-haas.png",         cor: "#F2F3F5", cor2: "#E4002B" },     // branco + vermelho
+    { slug: "williams",     ficheiro: "08-williams.png",     cor: "#1B6DFF", cor2: "#64C4FF" },     // azul real + azul-céu
+    { slug: "racing-bulls", ficheiro: "09-racing-bulls.png", cor: "#7E9CFF", cor2: "#F2F4F7" },     // azul-pervinca + branco
+    { slug: "audi",         ficheiro: "10-audi.png",         cor: "#F50537", cor2: "#C4CAD2" },     // vermelho lava + titânio
+    { slug: "cadillac",     ficheiro: "11-cadillac.png",     cor: "#8B95A5" }                       // cinzento aço (preto e branco)
+  ];
+
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function equipaDe(slug) {
+    var lista = window.EQUIPAS || [];
+    for (var i = 0; i < lista.length; i++) if (lista[i].slug === slug) return lista[i];
+    return null;
+  }
+  function nomeDe(slug) { var e = equipaDe(slug); return e ? e.nome : slug; }
+  // luminosidade (0 a 1): cores muito claras (Mercedes, Haas, Cadillac...) recebem um brilho mais suave
   function luminancia(hex) {
     var n = parseInt(hex.slice(1), 16);
     var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
@@ -40,38 +86,40 @@ html,body{background:#0B0D10;color:#F2F4F6}
     });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
-  function el(tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt != null) e.textContent = txt;
-    return e;
-  }
 
   var grelha = document.getElementById("grelha");
-  var faixa = document.getElementById("livery");
 
-  EQUIPAS.forEach(function (t) {
-    var seg = document.createElement("i");
-    seg.style.background = t.cor;
-    faixa.appendChild(seg);
+  CARTOES.forEach(function (c) {
+    var nome = nomeDe(c.slug);
+    var a = el("a", "eq-card");
+    a.href = "equipa.html?equipa=" + c.slug;
+    a.setAttribute("aria-label", "Ver a equipa " + nome);
+    var eq = equipaDe(c.slug);
+    var cor = c.cor || (eq && eq.cor) || "#ff2230";       // cor principal da equipa
+    a.style.setProperty("--glow", cor);
+    if (c.cor2) a.style.setProperty("--glow2", c.cor2);
+    a.style.setProperty("--glow-op", String(Math.max(0.5, Math.min(0.9, 1.05 - luminancia(cor)))));
 
-    var tile = el("a", "tile");
-    tile.href = "equipa.html?equipa=" + t.slug;
-    tile.style.setProperty("--team", t.cor);
-    tile.style.setProperty("--on", luminancia(t.cor) > 0.19 ? "#0B0D10" : "#FFFFFF");
+    var img = new Image();
+    img.className = "eq-logo";
+    img.alt = "";
+    img.onerror = function () {          // se o ficheiro faltar, mostra o nome da equipa
+      img.replaceWith(el("span", "eq-nome", nome));
+    };
+    img.src = PASTA + c.ficheiro;
 
-    var placa = el("div", "tile-plate");
-    var info = el("div", "tile-info");
-    info.appendChild(el("span", "tile-engine", "Motor " + t.motor));
-    info.appendChild(el("h2", "tile-name", t.nome));
-    info.appendChild(el("span", "tile-drivers", t.pilotos.map(function (p) { return p.split(" ").pop(); }).join(" e ")));
-
-    tile.appendChild(placa);
-    tile.appendChild(info);
-    grelha.appendChild(tile);
-
-    montarLogo(placa, t.slug, t.nome, { pad: 14 });
+    a.appendChild(img);
+    a.appendChild(el("span", "eq-arrow"));
+    grelha.appendChild(a);
   });
+
+  // 12.º bloco: chamada para o calendário
+  var cta = el("a", "eq-cta");
+  cta.href = "calendario.html";
+  cta.appendChild(el("span", "eq-cta-txt", "A competição começa aqui"));
+  cta.appendChild(el("span", "eq-arrow"));
+  grelha.appendChild(cta);
 </script>
+<script src="rodape.js"></script>
 </body>
 </html>

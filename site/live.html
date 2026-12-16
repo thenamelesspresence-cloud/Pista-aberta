@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="estilo.css">
 <style>
   :root {
@@ -333,10 +334,13 @@
     <section class="cartao live-panel map-panel" aria-labelledby="map-panel-title">
       <div class="panel-heading">
         <div>
-          <p class="panel-kicker">01 / CIRCUIT MAP</p>
+          <p class="panel-kicker">01 / CIRCUIT MAP &amp; TELEMETRY</p>
           <h2 id="map-panel-title">Traçado do Circuito</h2>
         </div>
-        <span class="panel-live-mark"><i></i> TRACK DATA</span>
+        <div class="map-header-status">
+          <span class="panel-live-mark" id="map-cache-status" data-state="ready"><i></i> <span id="map-cache-status-text">TRACK DATA</span></span>
+          <button class="map-cache-clear-btn" id="clear-openf1-cache" type="button" title="Limpar cache local IndexedDB" aria-label="Limpar cache local">LIMPAR CACHE</button>
+        </div>
       </div>
       <div class="mapa-box" id="mapa-box" data-track-status="green">
         <div class="map-event-banner" id="map-event-banner" hidden role="status" aria-live="polite"></div>
@@ -344,12 +348,35 @@
           <strong>RED FLAG - CORRIDA INTERROMPIDA</strong>
           <span id="red-flag-resume">A aguardar direção de corrida</span>
         </div>
-        <div class="controlos-mapa" role="group" aria-label="Controlos de zoom do mapa">
+        <div class="controlos-mapa" role="group" aria-label="Controlos de zoom e calibração do mapa">
           <button id="zoom-in" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
           <button id="zoom-out" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
-          <button id="zoom-reset" type="button" title="Repor zoom" aria-label="Repor zoom">RESET</button>
+          <button id="zoom-reset" type="button" title="Repor câmara" aria-label="Repor câmara">RESET</button>
+          <button id="map-calibrate-toggle" type="button" class="map-gear-btn" title="Ajuste fino de alinhamento" aria-label="Ajuste fino de alinhamento" aria-expanded="false">⚙</button>
         </div>
-        <div id="mapa-pista" aria-label="Mapa SVG interativo do circuito">
+        <div class="map-calibrate-panel" id="map-calibrate-panel" hidden role="dialog" aria-label="Calibração do circuito">
+          <div class="map-calibrate-header">
+            <span>ALINHAMENTO DO CIRCUITO</span>
+            <button type="button" id="calib-reset" class="map-calibrate-reset">Repor</button>
+          </div>
+          <label class="map-calibrate-field">
+            <span>Offset Lat <strong id="calib-lat-val">0.0000</strong></span>
+            <input type="range" id="calib-offset-lat" min="-0.008" max="0.008" step="0.0001" value="0">
+          </label>
+          <label class="map-calibrate-field">
+            <span>Offset Lon <strong id="calib-lon-val">0.0000</strong></span>
+            <input type="range" id="calib-offset-lon" min="-0.008" max="0.008" step="0.0001" value="0">
+          </label>
+          <label class="map-calibrate-field">
+            <span>Rotação <strong id="calib-rot-val">0°</strong></span>
+            <input type="range" id="calib-rotation" min="-180" max="180" step="1" value="0">
+          </label>
+          <label class="map-calibrate-field">
+            <span>Escala <strong id="calib-scale-val">1.00x</strong></span>
+            <input type="range" id="calib-scale" min="0.7" max="1.3" step="0.01" value="1">
+          </label>
+        </div>
+        <div id="mapa-pista" aria-label="Mapa interativo 3D do circuito">
           <span>A carregar mapa do circuito...</span>
         </div>
         <div class="legenda-mapa" aria-label="Legenda do mapa">
@@ -357,109 +384,184 @@
           <span class="legenda-item"><span class="cor-setor s1"></span>S1</span>
           <span class="legenda-item"><span class="cor-setor s2"></span>S2</span>
           <span class="legenda-item"><span class="cor-setor s3"></span>S3</span>
+          <span class="legenda-item"><span class="cor-setor drs"></span>DRS</span>
           <span class="legenda-item"><span class="badge-curva-legenda">1</span><span id="info-curvas">-- curvas</span></span>
         </div>
+        <div class="controlos-mapa-vista" role="group" aria-label="Modo de vista e telemetria">
+          <button id="toggle-telemetry-cards" type="button" aria-pressed="true" title="Mostrar ou ocultar cartões de setores e speed trap">
+            <span class="vista-btn-icon" aria-hidden="true">▣</span>
+            <span>CARDS</span>
+          </button>
+          <button id="toggle-3d-view" type="button" aria-pressed="true" title="Alternar perspetiva 3D / 2D">
+            <span class="vista-btn-icon" aria-hidden="true">◇</span>
+            <span>3D VIEW</span>
+          </button>
+          <button id="toggle-color-mode" type="button" aria-pressed="false" title="Alternar cores Velocidade / Setores">
+            <span class="vista-btn-icon" aria-hidden="true">⇄</span>
+            <span>SECTORS</span>
+          </button>
+        </div>
       </div>
-
-      <section class="driver-tracker-panel" aria-label="Seletor tático de pilotos">
-        <div class="driver-tracker-heading">
-          <div>
-            <p class="panel-kicker">02 / DRIVER TRACKING</p>
-            <h3>Seletor tático de pilotos</h3>
-          </div>
-          <p class="driver-tracker-status" id="driver-tracker-status" role="status">À espera de posições.</p>
-        </div>
-        <div class="driver-tracker-toolbar">
-          <span class="driver-tracker-label">SELEÇÃO</span>
-          <div class="driver-tracker-presets" id="driver-tracker-presets" role="group" aria-label="Seleção rápida de pilotos">
-            <button type="button" data-tracker-preset="all" aria-pressed="false">TODOS</button>
-            <button type="button" data-tracker-preset="top5" aria-pressed="true">TOP 5</button>
-            <button type="button" data-tracker-preset="clear" aria-pressed="false">LIMPAR</button>
-          </div>
-        </div>
-        <div class="driver-tracker-list" id="driver-tracker-list">
-          <span>A aguardar pilotos...</span>
-        </div>
-      </section>
     </section>
 
     <section class="cartao live-panel weather-panel" aria-labelledby="weather-panel-title">
       <div class="panel-heading">
         <div>
-          <p class="panel-kicker">03 / TRACK CONDITIONS</p>
+          <p class="panel-kicker">03 / TRACK &amp; CAR CONDITIONS</p>
           <h2 id="weather-panel-title">Condições em Pista</h2>
         </div>
         <span class="weather-live-mark"><i></i> HISTORICAL / METEO</span>
       </div>
       <div class="weather-instruments">
-        <article class="weather-instrument weather-temperature">
-          <div class="instrument-heading">
-            <span class="instrument-index">AIR / 01</span>
-            <span class="stat-label">Temperatura do Ar</span>
-            <strong class="stat-valor" id="temp-ar">-- °C</strong>
+        <article class="weather-instrument weather-temperature weather-gauge-card">
+          <span class="stat-label">TEMPERATURA DO AR</span>
+          <div class="temp-gauge-wrap" role="meter" aria-label="Temperatura do ar" aria-valuemin="-10" aria-valuemax="50" aria-valuenow="0">
+            <svg class="temp-gauge-svg" viewBox="0 0 140 96" aria-hidden="true">
+              <defs>
+                <linearGradient id="airGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#22C55E"/>
+                  <stop offset="48%" stop-color="#F59E0B"/>
+                  <stop offset="100%" stop-color="#FF5500"/>
+                </linearGradient>
+              </defs>
+              <path class="temp-gauge-ticks" d="M 24 91 A 52 52 0 1 1 116 91" pathLength="100"/>
+              <path class="temp-gauge-bg" d="M 30.16 89 A 46 46 0 1 1 109.84 89" pathLength="100"/>
+              <path class="temp-gauge-fill" id="temp-ar-bar" d="M 30.16 89 A 46 46 0 1 1 109.84 89" pathLength="100" stroke="url(#airGaugeGrad)" style="stroke-dashoffset: 100;"/>
+              <circle class="temp-gauge-dot" id="temp-ar-dot" cx="30.16" cy="89" r="3.5" fill="#FBBF24"/>
+            </svg>
+            <strong class="stat-valor temp-gauge-value" id="temp-ar">-- °C</strong>
           </div>
-          <div class="instrument-track" role="meter" aria-label="Temperatura do ar" aria-valuemin="-10" aria-valuemax="50" aria-valuenow="0">
-            <span class="instrument-fill temperature-air-fill" id="temp-ar-bar"></span>
-          </div>
-          <small class="instrument-scale"><span>−10°</span><span>50°</span></small>
+          <span class="weather-sub-caption">↗ AMBIENT TREND</span>
         </article>
-        <article class="weather-instrument weather-temperature">
-          <div class="instrument-heading">
-            <span class="instrument-index">SURFACE / 02</span>
-            <span class="stat-label">Temperatura do Asfalto</span>
-            <strong class="stat-valor" id="temp-pista">-- °C</strong>
+
+        <article class="weather-instrument weather-temperature weather-gauge-card">
+          <span class="stat-label">TEMPERATURA DO ASFALTO</span>
+          <div class="temp-gauge-wrap" role="meter" aria-label="Temperatura do asfalto" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0">
+            <svg class="temp-gauge-svg" viewBox="0 0 140 96" aria-hidden="true">
+              <defs>
+                <linearGradient id="trackGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#F59E0B"/>
+                  <stop offset="55%" stop-color="#FF4500"/>
+                  <stop offset="100%" stop-color="#E10600"/>
+                </linearGradient>
+              </defs>
+              <path class="temp-gauge-ticks" d="M 24 91 A 52 52 0 1 1 116 91" pathLength="100"/>
+              <path class="temp-gauge-bg" d="M 30.16 89 A 46 46 0 1 1 109.84 89" pathLength="100"/>
+              <path class="temp-gauge-fill" id="temp-pista-bar" d="M 30.16 89 A 46 46 0 1 1 109.84 89" pathLength="100" stroke="url(#trackGaugeGrad)" style="stroke-dashoffset: 100;"/>
+              <circle class="temp-gauge-dot" id="temp-pista-dot" cx="30.16" cy="89" r="3.5" fill="#FF5500"/>
+            </svg>
+            <strong class="stat-valor temp-gauge-value" id="temp-pista">-- °C</strong>
           </div>
-          <div class="instrument-track" role="meter" aria-label="Temperatura do asfalto" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0">
-            <span class="instrument-fill temperature-track-fill" id="temp-pista-bar"></span>
-          </div>
-          <small class="instrument-scale"><span>0°</span><span>80°</span></small>
+          <span class="weather-sub-caption weather-sub-hot">🔥 HEAT TRACK MAP</span>
         </article>
+
         <article class="weather-instrument weather-humidity">
-          <div class="instrument-heading">
-            <span class="instrument-index">HUMIDITY / 03</span>
-            <span class="stat-label">Humidade</span>
-            <strong class="stat-valor" id="humidade">-- %</strong>
+          <div class="weather-split-row">
+            <div class="weather-split-info">
+              <span class="stat-label">HUMIDADE</span>
+              <strong class="stat-valor" id="humidade">-- %</strong>
+            </div>
+            <svg class="humidity-wave-svg" viewBox="0 0 84 36" aria-hidden="true">
+              <defs>
+                <linearGradient id="humWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#2D9CDB" stop-opacity="0.25"/>
+                  <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#00D27F" stop-opacity="0.3"/>
+                </linearGradient>
+              </defs>
+              <path d="M 2 22 C 18 6, 30 32, 46 18 C 60 6, 70 28, 82 14" fill="none" stroke="url(#humWaveGrad)" stroke-width="2" stroke-linecap="round"/>
+              <path d="M 2 14 C 16 28, 32 8, 48 22 C 62 32, 72 10, 82 22" fill="none" stroke="#38BDF8" stroke-width="1.2" stroke-opacity="0.45" stroke-linecap="round"/>
+            </svg>
           </div>
-          <div class="instrument-track" role="meter" aria-label="Humidade" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="instrument-track humidity-track" role="meter" aria-label="Humidade" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <span class="instrument-fill humidity-fill" id="humidade-bar"></span>
           </div>
-          <small class="instrument-scale"><span>0%</span><span>100%</span></small>
         </article>
+
         <article class="weather-instrument weather-wind">
-          <div class="instrument-heading">
-            <span class="instrument-index">WIND / 04</span>
-            <span class="stat-label">Vento</span>
-            <strong class="stat-valor" id="vento">-- km/h</strong>
-          </div>
-          <div class="wind-direction-display">
-            <span class="wind-compass" aria-hidden="true"><i id="wind-direction-icon">↑</i></span>
-            <span class="wind-direction-caption" id="wind-direction-caption">DIREÇÃO INDISPONÍVEL</span>
+          <div class="weather-split-row">
+            <div class="weather-split-info">
+              <span class="stat-label">VENTO</span>
+              <strong class="stat-valor" id="vento">-- km/h</strong>
+              <span class="wind-direction-caption" id="wind-direction-caption">DIREÇÃO INDISPONÍVEL</span>
+            </div>
+            <div class="wind-compass-dial" aria-hidden="true">
+              <svg class="wind-compass-svg" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="35" fill="rgba(10,14,20,0.85)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+                <circle cx="40" cy="40" r="26" fill="none" stroke="rgba(148,163,184,0.12)" stroke-dasharray="2 4"/>
+                <text x="40" y="13" text-anchor="middle" fill="#FF4B45" font-size="7.5" font-weight="900">N</text>
+                <text x="69" y="42.5" text-anchor="middle" fill="#64748B" font-size="7" font-weight="800">E</text>
+                <text x="40" y="72" text-anchor="middle" fill="#64748B" font-size="7" font-weight="800">S</text>
+                <text x="11" y="42.5" text-anchor="middle" fill="#64748B" font-size="7" font-weight="800">W</text>
+              </svg>
+              <span class="wind-needle" id="wind-direction-icon"></span>
+            </div>
           </div>
         </article>
+
         <article class="weather-instrument weather-rain" id="weather-rain" data-state="dry">
-          <div class="instrument-heading">
-            <span class="instrument-index">PRECIPITATION / 05</span>
-            <span class="stat-label">Chuva</span>
-            <strong class="stat-valor" id="chuva">-- mm</strong>
-          </div>
-          <div class="rain-condition">
-            <span class="rain-condition-light" aria-hidden="true"></span>
-            <span id="rain-condition-label">A AGUARDAR DADOS</span>
+          <div class="weather-split-row">
+            <div class="weather-split-info">
+              <span class="stat-label">PRECIPITAÇÃO</span>
+              <strong class="stat-valor" id="chuva">-- mm</strong>
+              <div class="rain-condition">
+                <span class="rain-condition-light" aria-hidden="true"></span>
+                <span id="rain-condition-label">A AGUARDAR DADOS</span>
+              </div>
+            </div>
+            <svg class="rain-radar-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <defs>
+                <linearGradient id="radarSweepGrad" x1="50%" y1="50%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#00D27F" stop-opacity="0.05"/>
+                  <stop offset="100%" stop-color="#00D27F" stop-opacity="0.45"/>
+                </linearGradient>
+              </defs>
+              <circle cx="40" cy="40" r="35" fill="rgba(10,15,20,0.85)" stroke="rgba(148,163,184,0.2)" stroke-width="1.2"/>
+              <circle cx="40" cy="40" r="24" fill="none" stroke="rgba(148,163,184,0.16)" stroke-dasharray="2 3"/>
+              <circle cx="40" cy="40" r="12" fill="none" stroke="rgba(148,163,184,0.16)"/>
+              <line x1="5" y1="40" x2="75" y2="40" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+              <line x1="40" y1="5" x2="40" y2="75" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+              <path class="radar-sweep" d="M 40 40 L 40 6 A 34 34 0 0 1 70 23 Z" fill="url(#radarSweepGrad)"/>
+              <circle cx="40" cy="40" r="2.2" fill="#00D27F"/>
+            </svg>
           </div>
         </article>
       </div>
       <div class="circuit-meta-strip">
         <div>
-          <span class="instrument-index">LOCATION</span>
+          <span class="instrument-index">LOCALIZAÇÃO</span>
           <strong id="localidade">--</strong>
         </div>
         <div>
-          <span class="instrument-index">CIRCUIT</span>
+          <span class="instrument-index">CIRCUITO</span>
           <strong id="nome-circuito">--</strong>
         </div>
       </div>
     </section>
   </div>
+
+  <section class="driver-tracker-panel" aria-labelledby="driver-tracker-title">
+    <div class="driver-tracker-heading">
+      <div>
+        <p class="panel-kicker">02 / DRIVER TRACKING · FIA RACE CONTROL</p>
+        <h2 id="driver-tracker-title">Seletor Tático de Pilotos</h2>
+        <p class="driver-tracker-status" id="driver-tracker-status" role="status">À espera de posições.</p>
+      </div>
+    </div>
+    <div class="driver-tracker-card">
+      <div class="driver-tracker-toolbar">
+        <span class="driver-tracker-label">SELEÇÃO</span>
+        <div class="driver-tracker-presets" id="driver-tracker-presets" role="group" aria-label="Seleção rápida de pilotos">
+          <button type="button" data-tracker-preset="all" aria-pressed="false">TODOS</button>
+          <button type="button" data-tracker-preset="top5" aria-pressed="true">TOP 5</button>
+          <button type="button" data-tracker-preset="clear" aria-pressed="false">LIMPAR</button>
+        </div>
+      </div>
+      <div class="driver-tracker-list" id="driver-tracker-list">
+        <span>A aguardar pilotos...</span>
+      </div>
+    </div>
+  </section>
 
   <section class="live-timing" aria-labelledby="live-timing-title">
     <div class="live-timing-heading">
@@ -507,10 +609,10 @@
     </div>
   </section>
 
-  <section class="team-radio-section cartao live-timing-card" aria-labelledby="team-radio-title">
+  <section class="team-radio-section" aria-labelledby="team-radio-title">
     <div class="team-radio-heading">
       <div>
-        <p class="live-timing-kicker">TEAM RADIO</p>
+        <p class="live-timing-kicker team-radio-kicker">TEAM RADIO · FIA PIT WALL</p>
         <h2 id="team-radio-title">Consola de Rádios de Equipa</h2>
       </div>
       <label class="team-radio-filter">
@@ -531,8 +633,13 @@
 
 </main>
 
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="navbar.js"></script>
 <script src="equipas-data.js"></script>
+<script src="openf1Cache.js"></script>
+<script src="circuitsConfig.js"></script>
+<script src="circuitMap.js"></script>
 <script src="live.js"></script>
+<script src="rodape.js"></script>
 </body>
 </html>

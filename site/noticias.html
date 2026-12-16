@@ -7,24 +7,28 @@
 <title>Notícias de F1 · Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="noticias.css?v=2">
 </head>
 <body class="news-page">
 <header class="nav"></header>
 
 <main class="editorial-shell">
   <header class="editorial-intro">
-    <div>
+    <div class="editorial-copy">
       <p class="editorial-eyebrow">PISTA ABERTA <span>／</span> PADDOCK REPORT</p>
       <h1>O mundo da F1,<br><span>em movimento.</span></h1>
       <p class="editorial-deck">As histórias, as vozes e os momentos que definem cada fim de semana.</p>
     </div>
-    <div class="editorial-live" aria-live="polite">
-      <span class="live-dot" aria-hidden="true"></span>
-      <span id="sync-status">A sincronizar notícias</span>
-      <span class="live-divider" aria-hidden="true"></span>
-      <strong id="archive-count">0 / 200 notícias</strong>
+    <div class="editorial-art">
+      <img class="editorial-car" src="img/logos/Noticias/hero-carro.webp" alt="" aria-hidden="true">
+      <div class="editorial-live" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="sync-status">A sincronizar notícias</span>
+        <span class="live-divider" aria-hidden="true"></span>
+        <strong id="archive-count">0 / 200 notícias</strong>
+      </div>
     </div>
   </header>
 
@@ -125,7 +129,8 @@
   <div class="editorial-footer-inner">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div>
 </footer>
 
-<script src="navbar.js"></script>
+<script src="navbar.js?v=4"></script>
 <script src="noticias.js"></script>
+<script src="rodape.js"></script>
 </body>
 </html>

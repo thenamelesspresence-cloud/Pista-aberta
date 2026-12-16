@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quizz · Pista Aberta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="quizz.css">
+</head>
+<body>
+<header class="nav" id="nav"></header>
+
+<main>
+<section id="quiz" class="view">
+  <div class="hero"><p class="eyebrow"><i></i>DESAFIO SEMANAL</p>
+    <div class="titlerow"><h1>QUIZ SEMANAL<br>DE F1</h1><div class="tabs" role="group" aria-label="Escolher jogo"><button data-v="quiz"><span class="ic">▤</span>QUIZ SEMANAL<em class="st-quiz"></em></button><button data-v="pilotdle"><span class="ic dot">●</span>PILOTDLE<em class="st-pd"></em></button></div></div>
+    <p class="sub">Desafio rápido da semana • Pontuação partilhável com os amigos</p></div>
+  <div class="row">
+    <div class="card qcard">
+      <div class="prog"><span id="qn">PERGUNTA 1 / 5</span><div class="dots" id="dots"></div></div>
+      <div id="qbody">
+        <h2 id="qtext"></h2>
+        <div class="opts" id="opts"></div>
+        <button class="btn" id="submit" disabled>SUBMETER RESPOSTA →</button>
+      </div>
+      <div id="qdone" hidden><h2>Terminaste o quiz de hoje!</h2><p class="muted">Voltas amanhã com 5 perguntas novas. Próximo desafio em <b id="cd"></b>.</p></div>
+    </div>
+    <aside class="card score">
+      <h3>A TUA PONTUAÇÃO</h3>
+      <div class="grid" id="grid"></div>
+      <p class="pts">PONTOS: <b id="pts">0 pts</b> • ACERTOS: <b id="hits">0/0</b></p>
+      <button class="btn share" id="share">⤴ PARTILHAR RESULTADO</button>
+      <p class="tiny" id="shmsg">Copia o resumo e partilha com amigos!</p>
+    </aside>
+  </div>
+</section>
+
+<section id="pilotdle" class="view" hidden>
+  <div class="hero"><p class="eyebrow pink"><i></i>JOGO DIÁRIO · DESAFIO PISTA ABERTA</p>
+    <div class="titlerow"><h1 class="pd"><i class="slash"></i>PILOTDLE</h1><div class="tabs" role="group" aria-label="Escolher jogo"><button data-v="quiz"><span class="ic">▤</span>QUIZ SEMANAL<em class="st-quiz"></em></button><button data-v="pilotdle"><span class="ic dot">●</span>PILOTDLE<em class="st-pd"></em></button></div></div>
+    <p class="sub">Adivinha o piloto misterioso da F1 • 6 tentativas • Novo desafio diário</p></div>
+  <div class="row">
+    <div class="card board">
+      <h3 class="bt">◉ PILOTDLE · DESAFIO DIÁRIO</h3>
+      <div class="cols"><span>PILOTO</span><span>BANDEIRA</span><span>EQUIPA</span><span>Nº CARRO</span><span>IDADE</span><span>ESTREIA</span><span>VITÓRIAS</span></div>
+      <div id="rows"></div>
+      <div class="inp"><input id="inp" list="dl" placeholder="Escreve o nome do piloto..." autocomplete="off"><datalist id="dl"></datalist></div>
+      <div class="bar"><button class="btn" id="go">SUBMETER PALPITE</button><button class="btn ghost" id="try">TENTAR</button><button class="btn ghost" id="how">COMO JOGAR</button>
+        <p class="tiny r"><b>Dica:</b> Tenta adivinhar com base nas pistas de bandeira, equipa e estatísticas.</p></div>
+      <p class="msg" id="pmsg"></p>
+    </div>
+    <aside class="card stats">
+      <h3>AS TUAS ESTATÍSTICAS</h3>
+      <dl><dt>Jogos:</dt><dd id="s1">0</dd><dt>Vitórias:</dt><dd id="s2">0%</dd><dt>Sequência:</dt><dd id="s3">0</dd><dt>Tentativas:</dt><dd id="s4">–/6</dd></dl>
+      <button class="btn ghost wide" id="pshare">⤴ PARTILHAR RESULTADO</button>
+    </aside>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><p><b>Como jogar:</b> adivinha o piloto do dia em 6 tentativas. <span class="g">Verde</span> = igual; <span class="y">amarelo</span> = próximo (±2); setas ↑↓ indicam se o valor do piloto misterioso é maior ou menor. Há um piloto novo por dia.</p><button class="btn" onclick="dlg.close()">FECHAR</button></dialog>
+<script src="navbar.js"></script>
+<script src="quizz-dados.js"></script>
+<script src="quizz.js"></script>
+<script src="rodape.js"></script>
+</body>
+</html>

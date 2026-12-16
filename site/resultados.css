@@ -1,0 +1,104 @@
+/* ==========================================================================
+   Página de resultados — estilo "Pista Aberta" (fundo, cabeçalho com carros, tabela e rodapé)
+   ========================================================================== */
+:root {
+  --team: #E10600; --bg: #07080A; --panel: #14181D; --panel2: #1B2128; --ink: #F2F4F6; --muted: #9AA4AE; --line: #262E36;
+  color-scheme: dark; box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: #07080A; scroll-behavior: smooth; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; color: var(--ink);
+  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 17px; line-height: 1.5; }
+.wrap { width: min(1480px, calc(100% - 120px)); max-width: none; margin: 0 auto; padding: 0; }
+@media (max-width: 767px) { .wrap { width: calc(100% - 32px); } }
+.disp { font-style: italic; font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -.01em; line-height: .98; margin: 0; }
+header.nav { background: transparent !important; border-bottom: 1px solid transparent !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
+/* depois de fazer scroll, o menu ganha fundo escuro com desfoque para não se misturar com o conteúdo */
+header.nav.rolou { background: rgba(8, 9, 12, .82) !important; backdrop-filter: blur(14px) saturate(1.2) !important; -webkit-backdrop-filter: blur(14px) saturate(1.2) !important; border-bottom-color: rgba(255, 255, 255, .10) !important; box-shadow: 0 8px 28px rgba(0, 0, 0, .45) !important; }
+
+/* ---------- Cabeçalho ---------- */
+.hero-res { position: relative; z-index: 1; min-height: clamp(210px, 15vw, 290px); display: flex; align-items: center; }
+.car-box { position: absolute; z-index: 0; right: 0; top: 50%; transform: translateY(-50%); width: min(54%, 1060px); pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24%), linear-gradient(180deg, transparent 0, #000 10%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24%), linear-gradient(180deg, transparent 0, #000 10%, #000 70%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.car-box img { display: block; width: 100%; height: auto; }
+.hero-in { position: relative; z-index: 1; padding: 34px 0 22px; }
+.eyebrow { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; font-size: 13px; font-weight: 800; font-style: italic; letter-spacing: .2em; text-transform: uppercase; color: #C3CAD1; }
+.eyebrow::before { content: ""; width: 30px; height: 4px; background: var(--team); transform: skewX(-24deg); box-shadow: 0 0 12px rgba(225, 6, 0, .8); }
+.hero-in h1 { max-width: 12ch; font-size: clamp(36px, 4.4vw, 76px); font-weight: 900; line-height: .96; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, .6); }
+.subtitulo { margin: 14px 0 0; max-width: 560px; font-size: 16px; color: #C3CAD1; }
+
+/* ---------- Controlos ---------- */
+.resultados-sec { position: relative; z-index: 1; flex: 1 0 auto; padding: 18px 0 56px; }
+.controlos { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
+.grupo-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-tab, .btn-sort {
+  padding: 11px 24px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; cursor: pointer;
+  color: #C3CAD1; background: rgba(14, 16, 20, .78); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(6px); transition: color .15s, border-color .15s, box-shadow .15s, background .15s;
+}
+.btn-tab { border-color: rgba(225, 6, 0, .5); box-shadow: inset 0 0 12px rgba(225, 6, 0, .12), 0 0 14px rgba(225, 6, 0, .12); }
+.btn-tab:hover, .btn-sort:hover, .btn-tab:focus-visible, .btn-sort:focus-visible { color: #fff; border-color: rgba(255, 59, 48, .8); outline: 0; }
+.btn-tab.ativo, .btn-sort.ativo {
+  color: #fff; background: linear-gradient(180deg, #FF2015, #C20500); border-color: #FF3B30; box-shadow: 0 0 22px rgba(225, 6, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+
+/* ---------- Tabela ---------- */
+.tabela-box {
+  overflow-x: auto; border-radius: 18px; border: 1px solid rgba(225, 6, 0, .5); backdrop-filter: blur(6px);
+  background: linear-gradient(180deg, rgba(22, 24, 30, .90), rgba(8, 9, 12, .93));
+  box-shadow: 0 0 0 1px rgba(225, 6, 0, .14), 0 0 40px rgba(225, 6, 0, .16), 0 18px 44px rgba(0, 0, 0, .6);
+}
+.tabela { width: 100%; border-collapse: collapse; text-align: left; }
+.tabela thead { background: rgba(255, 255, 255, .035); }
+.tabela th { padding: 16px 22px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; border-bottom: 1px solid rgba(225, 6, 0, .85); }
+.tabela tbody tr { border-bottom: 1px solid rgba(255, 255, 255, .07); transition: background .12s; }
+.tabela tbody tr:last-child { border-bottom: 0; }
+.tabela tbody tr:hover { background: rgba(255, 255, 255, .04); }
+.tabela td { padding: 12px 22px; white-space: nowrap; color: #E3E7EB; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pos { width: 78px; font-size: 17px; font-weight: 800; font-style: italic; color: #fff; }
+.medalha { display: inline-block; font-size: 24px; line-height: 1; font-style: normal; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .55)); }
+.barra-cor { display: inline-block; width: 4px; height: 20px; border-radius: 2px; margin-right: 12px; vertical-align: middle; }
+.tabela td strong { font-size: 17px; font-weight: 700; color: #fff; }
+.equipa-sub { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.destaque-col { color: #fff !important; font-weight: 900 !important; }
+.estado-msg { text-align: center !important; padding: 34px !important; color: var(--muted) !important; }
+/* pódio: faixa lateral e brilho na cor da medalha */
+.tabela tbody tr.top1 { background: linear-gradient(90deg, rgba(243, 182, 31, .17), transparent 42%); box-shadow: inset 3px 0 0 #F3B61F; }
+.tabela tbody tr.top2 { background: linear-gradient(90deg, rgba(192, 198, 206, .15), transparent 42%); box-shadow: inset 3px 0 0 #C0C6CE; }
+.tabela tbody tr.top3 { background: linear-gradient(90deg, rgba(205, 127, 50, .17), transparent 42%); box-shadow: inset 3px 0 0 #CD7F32; }
+.tabela tbody tr.top1:hover, .tabela tbody tr.top2:hover, .tabela tbody tr.top3:hover { filter: brightness(1.12); }
+
+/* ---------- Rodapé ---------- */
+.eq-footer { position: relative; z-index: 1; margin-top: auto; overflow: hidden; background: url("img/logos/resultados/rodape-fundo.webp") center / cover no-repeat, url("img/logos/calendario/rodape-fundo.webp") center / cover no-repeat, #050507; }
+.eq-credits { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 0; font-size: 12px; line-height: 1.5; color: #6F7882; }
+.eq-footer-inner { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.eq-footer-brand { display: flex; align-items: baseline; gap: 16px; }
+.eq-footer-brand strong { font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 17px; color: #fff; }
+.eq-footer-brand span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #9CA3AF; }
+.eq-f1-mark { font-style: italic; font-weight: 900; font-size: 28px; letter-spacing: -.04em; color: #E10600; }
+.eq-footer-inner p { margin: 0; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #9CA3AF; }
+
+/* ---------- Ecrãs menores ---------- */
+@media (max-width: 1100px) { .car-box { width: 70%; opacity: .6; } }
+@media (max-width: 767px) {
+  .hero-res { min-height: 0; }
+  .car-box { width: 100%; opacity: .4; top: 0; transform: none; }
+  .hero-in h1 { max-width: none; }
+  .btn-tab, .btn-sort { padding: 9px 16px; font-size: 12px; }
+  .tabela th, .tabela td { padding-left: 14px; padding-right: 14px; }
+  .pos { width: 56px; }
+  .eq-credits, .eq-footer-inner { width: calc(100% - 32px); }
+  .eq-footer-inner { flex-direction: column; text-align: center; }
+  .eq-footer-brand { flex-direction: column; align-items: center; gap: 4px; }
+}
+
+/* ===== FUNDO ÚNICO (bloco igual em todos os CSS) ===== */
+html { background: #07080a !important; scrollbar-gutter: stable; }
+html body { background: transparent !important; }
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: url("img/logos/Home/fundo-home.webp") center top / cover no-repeat;
+}

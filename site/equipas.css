@@ -142,3 +142,162 @@ section.bloco > h2::before { content: ""; display: inline-block; width: 30px; he
 
 footer.rodape { margin-top: 70px; padding: 26px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* =====================================================================
+   PÁGINA EQUIPAS (lista) — design com cartões escuros e o carro no topo
+   Só afeta equipas.html (body.pag-equipas). A página equipa.html não muda.
+   ===================================================================== */
+body.pag-equipas {
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+body.pag-equipas main { flex: 1; overflow-x: clip; }   /* a bandeira axadrezada não cria scroll lateral */
+body.pag-equipas .wrap { max-width: none; width: min(1480px, calc(100% - 120px)); padding: 0; }
+body.pag-equipas .nav .wrap { padding: 0 16px 0 7px; }
+body.pag-equipas .nav a.l { position: relative; }
+body.pag-equipas .nav a.l.ativo::after {          /* sublinhado vermelho no item ativo */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2px;
+  background: var(--team); box-shadow: 0 0 8px var(--team);
+}
+
+/* topo: texto à esquerda, carro à direita */
+.eq-hero { position: relative; min-height: 300px; padding-top: 44px; }
+.eq-hero .wrap { position: relative; z-index: 2; }
+.eq-kicker {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 6px;
+  font-size: clamp(12px, .9vw, 15px); font-style: italic; font-weight: 600; letter-spacing: .12em;
+  text-transform: uppercase; color: #e5e7eb;
+}
+.eq-kicker::before { content: ""; width: 24px; height: 3px; background: var(--team); }
+body.pag-equipas .eq-hero h1 {
+  font-size: clamp(44px, 4.7vw, 84px); line-height: 1; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.55);
+  border: 0; padding: 0;
+}
+.eq-sub { margin: 14px 0 0; font-size: clamp(15px, 1.2vw, 21px); font-style: italic; line-height: 1.3; color: #d4d7dc; }
+
+.eq-car { position: absolute; top: 9px; right: 0; width: min(63.7vw, 1250px); z-index: 1; pointer-events: none; }
+.eq-car img {
+  display: block; width: 100%; height: auto;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 26%), linear-gradient(to bottom, transparent 0%, #000 7%, #000 80%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, #000 26%), linear-gradient(to bottom, transparent 0%, #000 7%, #000 80%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* grelha de cartões */
+.eq-lista { padding-bottom: 46px; }
+.eq-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 28px; }
+
+.eq-card {
+  --glow: #ff2230;
+  position: relative; display: block; aspect-ratio: 2.62 / 1; border-radius: 13px; overflow: hidden;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.015) 38%, rgba(0,0,0,.4) 100%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 6px),
+    rgba(9, 10, 13, .66);
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+.eq-card::before {            /* brilho no canto inferior esquerdo */
+  content: ""; position: absolute; left: 0; bottom: 0; width: 55%; height: 65%; pointer-events: none;
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--glow) 85%, transparent) 0%, transparent 66%);
+  opacity: var(--glow-op, .9); transition: opacity .2s;
+}
+.eq-card::after {             /* linha de luz a acompanhar o canto */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; pointer-events: none;
+  background: linear-gradient(40deg, var(--glow) 0%, color-mix(in srgb, var(--glow2, var(--glow)) 85%, transparent) 20%, transparent 44%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.eq-card:hover, .eq-card:focus-visible {
+  transform: translateY(-4px); border-color: rgba(255,255,255,.26);
+  box-shadow: 0 16px 38px rgba(0,0,0,.55), 0 0 26px color-mix(in srgb, var(--glow) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.1);
+}
+.eq-card:hover::before, .eq-card:focus-visible::before { opacity: 1; }
+.eq-card:focus-visible, .eq-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.eq-logo {
+  position: absolute; top: 9%; left: 50%; height: 82%; width: auto; max-width: 74%; transform: translateX(-50%);
+  object-fit: contain; z-index: 1;
+  /* apaga o contorno do quadrado que vem desenhado nos PNG, para o logótipo ficar solto no cartão */
+  clip-path: inset(2.5%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 86%, transparent 97%);
+  mask-image: radial-gradient(closest-side, #000 86%, transparent 97%);
+}
+.eq-nome {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 0 44px; text-align: center;
+  font-size: clamp(18px, 1.7vw, 26px); font-weight: 800; font-style: italic; font-stretch: 118%; text-transform: uppercase;
+}
+.eq-arrow {                    /* seta vermelha no canto */
+  position: absolute; right: 21px; bottom: 19px; z-index: 2; width: 20px; height: 2px; border-radius: 2px; background: #ff2a35;
+  transition: transform .2s;
+}
+.eq-arrow::after {             /* ponta da seta: um "V" deitado, centrado na haste */
+  content: ""; position: absolute; right: 1px; top: 50%; width: 9px; height: 9px; box-sizing: border-box;
+  border-top: 2px solid #ff2a35; border-right: 2px solid #ff2a35; border-radius: 1px; transform: translateY(-50%) rotate(45deg);
+}
+.eq-card:hover .eq-arrow, .eq-cta:hover .eq-arrow { transform: translateX(4px); }
+
+/* 12.º bloco: "A competição começa aqui" */
+.eq-cta {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  aspect-ratio: 2.62 / 1; align-self: end; max-height: 100%; padding: 0 26px 0 34px; color: #fff;
+  isolation: isolate; transition: transform .2s;
+}
+.eq-cta::before {              /* paralelogramo vermelho */
+  content: ""; position: absolute; inset: 14% 0 14% 0; z-index: 1; border-radius: 10px; transform: skewX(-14deg);
+  background: linear-gradient(120deg, rgba(225,6,0,.55), rgba(120,0,6,.55) 55%, rgba(30,0,4,.55));
+  border: 1px solid rgba(255,70,70,.7); box-shadow: 0 0 24px rgba(225,6,0,.35), inset 0 0 20px rgba(255,40,40,.15);
+}
+.eq-cta::after {               /* bandeira axadrezada ao fundo, a desvanecer */
+  content: ""; position: absolute; top: 14%; bottom: 14%; right: -70px; width: 100px; z-index: 0; opacity: .6;
+  background: repeating-conic-gradient(#e8e8e8 0 25%, #1a1a1a 0 50%) 0 0 / 22px 22px; transform: skewX(-14deg);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 60%); mask-image: linear-gradient(to right, transparent, #000 60%);
+}
+.eq-cta:hover { transform: translateY(-4px); }
+.eq-cta-txt {
+  position: relative; z-index: 2; max-width: 8.5em; font-size: clamp(14px, 1.15vw, 20px); font-weight: 800; font-style: italic;
+  font-stretch: 100%; line-height: 1.1; text-transform: uppercase;
+}
+.eq-cta .eq-arrow { position: relative; right: auto; bottom: auto; flex: none; width: 24px; z-index: 2; }
+
+/* rodapé */
+body.pag-equipas .eq-footer { padding: 16px 0 14px; }
+.eq-footer-in {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  width: min(1260px, calc(100% - 240px)); margin: 0 auto;
+}
+.eq-footer-brand { display: flex; align-items: baseline; gap: 16px; }
+.eq-footer-brand strong { font-size: 20px; font-style: italic; font-weight: 800; text-transform: uppercase; color: #fff; }
+.eq-footer-brand span {
+  padding-left: 16px; border-left: 1px solid rgba(255,255,255,.28);
+  font-size: 11px; font-style: italic; letter-spacing: .18em; text-transform: uppercase; color: #9ca3af;
+}
+.eq-f1 { font-size: 30px; font-style: italic; font-weight: 900; letter-spacing: -.04em; color: #e10600; }
+.eq-footer-in p { margin: 0; font-size: 11px; font-style: italic; letter-spacing: .2em; text-transform: uppercase; color: #9ca3af; }
+.eq-footer-in p::before { content: "/ "; opacity: .7; }
+.eq-legal { margin: 8px 0 0; text-align: center; font-size: 10px; letter-spacing: .02em; color: #6b7280; }
+
+@media (max-width: 1100px) {
+  .eq-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  
+  body.pag-equipas .wrap { width: calc(100% - 40px); }
+  .eq-hero { min-height: 0; }
+  .eq-car { position: relative; top: 0; width: 100%; margin-top: 8px; }
+  .eq-footer-in { flex-direction: column; text-align: center; width: calc(100% - 40px); }
+}
+@media (max-width: 700px) { .eq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+@media (max-width: 340px) { .eq-grid { grid-template-columns: 1fr; } .eq-cta { aspect-ratio: auto; min-height: 90px; } }
+
+/* ===== FUNDO ÚNICO (bloco igual em todos os CSS) ===== */
+html { background: #07080a !important; scrollbar-gutter: stable; }
+html body { background: transparent !important; }
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: url("img/logos/Home/fundo-home.webp") center top / cover no-repeat;
+}

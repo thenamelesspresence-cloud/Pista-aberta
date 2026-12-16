@@ -7,6 +7,11 @@
 (function () {
   "use strict";
 
+  const SVG_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="cal-ico"';
+  const ICON_GLOBE = `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"></path></svg>`;
+  const ICON_CAL = `<svg ${SVG_ATTR}><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M8 3v4M16 3v4M3.5 10h17"></path></svg>`;
+  const ICON_PIN = `<svg ${SVG_ATTR}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.3"></circle></svg>`;
+
   const API_JOLPICA = "https://api.jolpi.ca/ergast/f1/current";
   const API_OPEN_METEO = "https://api.open-meteo.com/v1/forecast";
   const CACHE_KEY = "pa_calendario_v2";
@@ -153,8 +158,10 @@
   }
 
   function formatarVencedor(givenName, familyName, constructorName) {
-    const g = String(givenName || "").trim();
+    let g = String(givenName || "").trim();
     const f = String(familyName || "").trim();
+    // Mostra "Kimi Antonelli" em vez de "Andrea Kimi Antonelli"
+    if (g === "Andrea Kimi" && f === "Antonelli") g = "Kimi";
     const curto = (g && f) ? `${g.charAt(0).toUpperCase()}. ${f.toUpperCase()}` : (f || g || "").toUpperCase();
     const completo = [g, f].filter(Boolean).join(" ");
     return {
@@ -522,29 +529,56 @@
     const rot = rotacoes[idx % rotacoes.length];
     const dataMs = dataCorridaMs(race);
     const dataFmt = dataMs ? fmtDiaMesAno.format(new Date(dataMs)) : race.date;
+    const diaMes = dataMs ? fmtDiaMes.format(new Date(dataMs)) : race.date;
     const local = race.Circuit?.Location;
     const paisCidade = local ? `${local.locality}, ${local.country}` : "";
+    const cidade = local?.locality
+      ? (local.country ? `${local.locality} (${local.country})` : local.locality)
+      : String(race.raceName || "").replace(/\s+Grand Prix$/i, "");
     const piloto = winner ? winner.driver : "Resultado pendente";
     const pilotoCompleto = winner?.fullName || piloto;
     const equipa = winner?.constructor || "";
+    const etapa = formatarEtapa(race);
 
     return `
-      <article class="passaporte-cartao" aria-label="${esc(race.raceName)} — Vencedor: ${esc(pilotoCompleto)}">
-        <div class="passaporte-topo">
-          <span>Etapa ${formatarEtapa(race)} · Passaporte F1</span>
-          <span class="passaporte-serie">FIA-${esc(race.season)}-R${formatarEtapa(race)}</span>
-        </div>
-        <div class="passaporte-info">
-          <h4 class="passaporte-gp">${esc(nomeGP(race.raceName))}</h4>
-          <div class="passaporte-circuito">${esc(race.Circuit?.circuitName || "")}</div>
-        </div>
-        <div class="passaporte-rodape">
-          <span class="passaporte-pais">${esc(paisCidade)}</span>
+      <article class="mini-bilhete" data-etapa="${etapa}" aria-label="${esc(race.raceName)} — Vencedor: ${esc(pilotoCompleto)}">
+        <div class="mini-corpo" data-etapa="${etapa}">
+          <div class="mini-topo">
+            <span>Etapa ${etapa} · Passaporte F1</span>
+            <span class="mini-serie">FIA-${esc(race.season)}-R${etapa}</span>
+          </div>
+          <div class="mini-info">
+            <h4 class="mini-gp">${esc(nomeGP(race.raceName))}</h4>
+            <div class="mini-circuito">
+              <strong>${ICON_PIN}${esc(race.Circuit?.circuitName || "")}</strong>
+            </div>
+          </div>
           <div class="carimbo-vencedor" style="--rot:${rot}deg">
-            <span class="carimbo-selo">${winner ? "GP Concluído · P1" : "GP Concluído"}</span>
+            <span class="carimbo-selo">Concluído</span>
             <span class="carimbo-data">${esc(dataFmt)}</span>
             <span class="carimbo-piloto">${esc(piloto)}</span>
             ${equipa ? `<span class="carimbo-equipa">${esc(equipa)}</span>` : ""}
+          </div>
+        </div>
+        <div class="mini-picotado" aria-hidden="true">
+          <span class="mini-entalhe-a"></span>
+          <span class="mini-entalhe-b"></span>
+        </div>
+        <div class="mini-canhoto">
+          <div class="mini-canhoto-topo">
+            <span>Paddock Club</span>
+            <span class="canhoto-admit">Admit One</span>
+          </div>
+          <div class="mini-canhoto-centro">
+            <span class="mini-canhoto-data">${esc(diaMes)}</span>
+            <span class="mini-canhoto-local">${esc(cidade)}</span>
+          </div>
+          <div>
+            <div class="canhoto-barcode" aria-hidden="true"></div>
+            <div class="mini-canhoto-base">
+              <span>Nº ${etapa}</span>
+              <span>Gate VVIP</span>
+            </div>
           </div>
         </div>
       </article>
@@ -558,7 +592,7 @@
     const paisCidade = local ? `${local.locality}, ${local.country}` : "";
 
     return `
-      <article class="passaporte-cartao futura">
+      <article class="passaporte-cartao futura" data-etapa="${formatarEtapa(race)}">
         <div class="passaporte-topo">
           <span>Etapa ${formatarEtapa(race)} · Agendado</span>
           <span class="passaporte-serie">${esc(dataFmt)}</span>
@@ -575,13 +609,13 @@
     `;
   }
 
-  function criarBilheteVIPHTML(race, fusoLocal) {
+  function criarBilheteVIPHTML(race, fusoLocal, concluido) {
     const agoraMs = Date.now();
     const sessoes = extrairSessoes(race);
     const corridaMs = dataCorridaMs(race);
     const primeiraSessaoMs = sessoes[0]?.startMs || corridaMs;
     const intervaloDatas = (primeiraSessaoMs && corridaMs && fmtDiaMes.format(new Date(primeiraSessaoMs)) !== fmtDiaMes.format(new Date(corridaMs)))
-      ? `${fmtDiaMes.format(new Date(primeiraSessaoMs))} — ${fmtDiaMesAno.format(new Date(corridaMs))}`
+      ? `${fmtDiaMes.format(new Date(primeiraSessaoMs))} – ${fmtDiaMesAno.format(new Date(corridaMs))}`
       : (corridaMs ? fmtDiaMesAno.format(new Date(corridaMs)) : race.date);
 
     const local = race.Circuit?.Location;
@@ -621,7 +655,7 @@
 
     return `
       <div class="vip-wrap">
-        <div class="vip-sec-label">Próxima Corrida · Passe VIP de Paddock</div>
+        <div class="vip-sec-label">${concluido ? "Última corrida" : "Próxima Corrida"} · Passe VIP de Paddock</div>
         <div class="bilhete-vip" id="bilhete-vip-principal" data-round="${esc(formatarEtapa(race))}">
           <div class="bilhete-topo">
             <div class="bilhete-corpo">
@@ -629,13 +663,13 @@
                 <div class="bilhete-badges">
                   <span class="vip-pill">Paddock VIP Pass</span>
                   <span class="vip-round">Etapa ${formatarEtapa(race)}</span>
-                  <span class="vip-countdown">${esc(textoContagem(corridaMs - agoraMs))}</span>
+                  <span class="vip-countdown">${ICON_CAL}<span>${esc(concluido ? "Corrida concluída" : textoContagem(corridaMs - agoraMs))}</span></span>
                 </div>
                 <h3 class="bilhete-titulo" style="margin-top:14px">${esc(race.raceName)}</h3>
                 <div class="bilhete-circuito-linha">
-                  <strong>${esc(race.Circuit?.circuitName || "")}</strong>
-                  <span>· ${esc(localTexto)}</span>
-                  <span>· ${esc(intervaloDatas)}</span>
+                  <strong>${ICON_PIN}${esc(race.Circuit?.circuitName || "")}</strong>
+                  ${localTexto ? `<span>${esc(localTexto)}</span>` : ""}
+                  <span>${esc(intervaloDatas)}</span>
                 </div>
               </div>
 
@@ -671,14 +705,14 @@
               </div>
               <div class="canhoto-centro">
                 <span class="canhoto-data">${esc(corridaMs ? fmtDiaMes.format(new Date(corridaMs)) : race.date)}</span>
-                <span class="canhoto-local">${esc(local?.locality || nomeGP(race.raceName))}</span>
+                <span class="canhoto-local">${esc(local?.locality ? (local.country ? `${local.locality} (${local.country})` : local.locality) : String(race.raceName || "").replace(/\s+Grand Prix$/i, ""))}</span>
                 <span class="canhoto-selo-rasgado">Destacado ✓</span>
               </div>
               <div>
                 <div class="canhoto-barcode" aria-hidden="true"></div>
                 <div class="canhoto-topo" style="margin-top:6px">
-                  <span>R${formatarEtapa(race)}</span>
-                  <span>Gate VIP</span>
+                  <span>Nº ${formatarEtapa(race)}</span>
+                  <span>Gate VVIP</span>
                 </div>
               </div>
             </div>
@@ -936,8 +970,11 @@
         const mostrarCarimbos = filtroAtual === "todos" || filtroAtual === "passadas";
         const mostrarProximas = filtroAtual === "todos" || filtroAtual === "proximas";
 
-        const vipHTML = (mostrarProximas && proxima)
-          ? criarBilheteVIPHTML(proxima, fusoLocal)
+        // Sem próxima corrida (época terminada): o bilhete mostra a última corrida
+        const ultima = !proxima && passadas.length ? passadas[passadas.length - 1].race : null;
+        const vipRace = proxima || (filtroAtual === "todos" ? ultima : null);
+        const vipHTML = (mostrarProximas && vipRace)
+          ? criarBilheteVIPHTML(vipRace, fusoLocal, !proxima)
           : (!proxima && mostrarProximas
             ? `<div class="cal-estado" style="margin-bottom:28px"><strong>Temporada ${esc(season)} Concluída</strong>Todos os Grandes Prémios desta época já receberam o carimbo oficial no passaporte.</div>`
             : "");
@@ -948,7 +985,7 @@
             <span>${passadas.length} de ${races.length} Grandes Prémios concluídos</span>
           </div>
           ${passadas.length
-            ? `<div class="passaporte-grelha">${passadas.map(function (item, idx) {
+            ? `<div class="passaporte-grelha mini-grelha">${passadas.map(function (item, idx) {
                 return criarCarimboHTML(item.race, item.vencedor, idx);
               }).join("")}</div>`
             : `<div class="cal-estado"><strong>Sem carimbos ainda</strong>O primeiro Grande Prémio da época está prestes a começar.</div>`
@@ -972,7 +1009,7 @@
               <span>${passadas.length}/${races.length} carimbos</span>
               ${fonte === "local" ? '<span class="cal-aviso-fallback">API indisponível · calendário local</span>' : ""}
               ${fonte === "cache" ? '<span class="cal-aviso-fallback">API indisponível · últimos dados guardados</span>' : ""}
-              <span class="cal-tz-chip">🕒 ${esc(fusoLocal)}</span>
+              <span class="cal-tz-chip">${ICON_GLOBE}${esc(fusoLocal)}</span>
             </div>
             <div class="cal-filtros" role="tablist" aria-label="Filtrar corridas">
               <button type="button" class="cal-filtro-btn ${filtroAtual === "todos" ? "ativo" : ""}" data-filtro="todos">Tudo (${races.length})</button>
@@ -993,8 +1030,8 @@
         });
 
         const bilhete = document.getElementById("bilhete-vip-principal");
-        if (bilhete && proxima) {
-          configurarInteracaoBilhete(bilhete, proxima);
+        if (bilhete && vipRace) {
+          configurarInteracaoBilhete(bilhete, vipRace);
         }
       }
 

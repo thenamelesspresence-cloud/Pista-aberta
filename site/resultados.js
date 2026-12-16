@@ -5,6 +5,14 @@ let dadosEquipas = [];
 let tipoAtual = "pilotos";   // "pilotos" ou "equipas"
 let ordemAtual = "pontos";   // "pontos", "podios", "dnfs", "vitorias"
 
+const MEDALHAS = ["🥇", "🥈", "🥉"];   // 1.º, 2.º e 3.º lugar
+
+// Mostra "Kimi Antonelli" em vez de "Andrea Kimi Antonelli"
+function nomePiloto(piloto) {
+  const nome = `${piloto.givenName} ${piloto.familyName}`;
+  return nome === "Andrea Kimi Antonelli" ? "Kimi Antonelli" : nome;
+}
+
 const esperar = ms => new Promise(res => setTimeout(res, ms));
 
 async function pedir(url) {
@@ -58,8 +66,8 @@ function ehDNF(status) {
 async function iniciar() {
   const corpo = document.getElementById("tabelaCorpo");
   try {
-    const cache = sessionStorage.getItem("f1_resultados_cache");
-    const cacheTempo = Number(sessionStorage.getItem("f1_resultados_tempo") || 0);
+    const cache = sessionStorage.getItem("f1_resultados_cache_v2");
+    const cacheTempo = Number(sessionStorage.getItem("f1_resultados_tempo_v2") || 0);
 
     if (cache && Date.now() - cacheTempo < 10 * 60 * 1000) {
       const guardado = JSON.parse(cache);
@@ -112,7 +120,7 @@ async function iniciar() {
 
       return {
         posOficial: Number(item.position),
-        nome: `${item.Driver.givenName} ${item.Driver.familyName}`,
+        nome: nomePiloto(item.Driver),
         subtexto: eqInfo.nome,
         cor: eqInfo.cor,
         pontos: Number(item.points),
@@ -140,11 +148,11 @@ async function iniciar() {
     });
 
     if (dadosPilotos.length > 0) {
-      sessionStorage.setItem("f1_resultados_cache", JSON.stringify({
+      sessionStorage.setItem("f1_resultados_cache_v2", JSON.stringify({
         pilotos: dadosPilotos,
         equipas: dadosEquipas
       }));
-      sessionStorage.setItem("f1_resultados_tempo", String(Date.now()));
+      sessionStorage.setItem("f1_resultados_tempo_v2", String(Date.now()));
     }
 
     renderizarTabela();
@@ -174,8 +182,8 @@ function renderizarTabela() {
   }
 
   corpo.innerHTML = base.map((linha, idx) => `
-    <tr>
-      <td class="pos">${idx + 1}</td>
+    <tr class="${idx < 3 ? "top" + (idx + 1) : ""}">
+      <td class="pos">${idx < 3 ? `<span class="medalha" role="img" aria-label="${idx + 1}.º lugar">${MEDALHAS[idx]}</span>` : idx + 1}</td>
       <td>
         <span class="barra-cor" style="background:${linha.cor}"></span>
         <strong>${linha.nome}</strong>
@@ -208,3 +216,10 @@ document.querySelectorAll(".btn-sort").forEach(btn => {
 });
 
 iniciar();
+
+// menu: transparente no topo; com fundo escuro e desfoque depois de fazer scroll
+(function () {
+  const atualizarMenu = () => document.querySelector("header.nav")?.classList.toggle("rolou", window.scrollY > 8);
+  atualizarMenu();
+  window.addEventListener("scroll", atualizarMenu, { passive: true });
+})();

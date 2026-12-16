@@ -1202,3 +1202,314 @@
     animation: none !important;
   }
 }
+
+/* variáveis do skin (imagens em SVG inline) */
+:root{ --cal-bg-stripes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMidYMid slice'%3E%0A%3Cdefs%3E%0A%3ClinearGradient id='r' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23E10600' stop-opacity='0'/%3E%3Cstop offset='.45' stop-color='%23E10600' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%237A0300' stop-opacity='.9'/%3E%3C/linearGradient%3E%0A%3ClinearGradient id='r2' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23E10600' stop-opacity='0'/%3E%3Cstop offset='.6' stop-color='%23E10600' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23E10600' stop-opacity='.75'/%3E%3C/linearGradient%3E%0A%3ClinearGradient id='fadeL' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='.55' stop-color='white'/%3E%3Cstop offset='1' stop-color='black'/%3E%3C/linearGradient%3E%0A%3Cmask id='mL'%3E%3Crect width='1920' height='1080' fill='url(%23fadeL)'/%3E%3C/mask%3E%0A%3C/defs%3E%0A%3Cg mask='url(%23mL)'%3E%0A%3Cpolygon points='0,150 175,0 270,0 0,225' fill='url(%23r)'/%3E%0A%3Cpolygon points='0,285 300,0 345,0 0,330' fill='url(%23r2)'/%3E%0A%3Cpolygon points='0,470 480,0 530,0 0,520' fill='url(%23r2)' opacity='.45'/%3E%0A%3Cpolygon points='0,640 650,0 690,0 0,675' fill='url(%23r2)' opacity='.22'/%3E%0A%3C/g%3E%0A%3Cpolygon points='1500,1080 1920,380 1920,455 1590,1080' fill='url(%23r)' opacity='.55'/%3E%0A%3Cpolygon points='1700,1080 1920,730 1920,790 1760,1080' fill='url(%23r2)' opacity='.55'/%3E%0A%3Cpolygon points='1790,0 1850,0 1920,95 1920,170' fill='url(%23r2)' opacity='.55'/%3E%0A%3Cpolygon points='1880,0 1920,0 1920,60' fill='url(%23r)' opacity='.8'/%3E%0A%3C/svg%3E"); --cal-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'%3E%3Cpolygon points='12,2.5 14.9,8.8 21.7,9.5 16.6,14.1 18.1,20.8 12,17.4 5.9,20.8 7.4,14.1 2.3,9.5 9.1,8.8'/%3E%3C/svg%3E"); --cal-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF3B30' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M7.5 12.5l3 3 6-6.5'/%3E%3C/svg%3E"); }
+
+/* ==========================================================================
+   SKIN "PASSE VIP" — alinha a página com o mockup
+   (fundo, barra da temporada, bilhete, passaporte de carimbos e rodapé)
+   Tudo o que está acima continua a valer; este bloco só sobrepõe o aspeto.
+   ========================================================================== */
+
+.cal-root { --cal-gold: #F3B61F; }
+.cal-ico { width: 1em; height: 1em; flex: none; }
+
+/* ---------- Estrutura da página ---------- */
+body.cal-body { display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+.cal-page { position: relative; z-index: 1; flex: 1 0 auto; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 8px 0 56px; }
+@media (max-width: 767px) { .cal-page { width: calc(100% - 32px); padding-top: 0; } }
+
+/* Fundo: o mesmo do index (sem a faixa do rodapé), fixo ao ecrã */
+
+/* ---------- Barra da temporada ---------- */
+body.cal-body .cal-toolbar {
+  position: relative; margin: 0 0 30px; padding: 12px 14px 12px 28px; min-height: 68px;
+  background: linear-gradient(90deg, rgba(26, 28, 34, .90), rgba(14, 16, 20, .78));
+  border: 1px solid rgba(255, 255, 255, .08); border-left: 0; border-radius: 12px;
+  backdrop-filter: blur(8px); box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
+}
+body.cal-body .cal-toolbar::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; border-radius: 12px 0 0 12px;
+  background: var(--cal-red); box-shadow: 0 0 18px rgba(225, 6, 0, .75);
+}
+body.cal-body .cal-meta { gap: 10px 0; font-size: 16px; }
+body.cal-body .cal-meta > * { padding: 0 22px; }
+body.cal-body .cal-meta > * + * { border-left: 1px solid rgba(255, 255, 255, .10); }
+body.cal-body .cal-meta > :first-child { padding-left: 0; }
+body.cal-body .cal-meta strong { font-size: 16px; letter-spacing: .02em; }
+body.cal-body .cal-aviso-fallback { font-size: 15px; color: #F3B61F; }
+body.cal-body .cal-tz-chip {
+  gap: 10px; padding: 9px 20px; font-size: 15px; border: 0; border-radius: 0;
+  background: rgba(255, 255, 255, .05);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+body.cal-body .cal-meta > .cal-tz-chip { margin-left: 22px; padding: 9px 26px; border-left: 0; }
+body.cal-body .cal-tz-chip .cal-ico { width: 20px; height: 20px; }
+body.cal-body .cal-filtros { gap: 6px; }
+body.cal-body .cal-filtro-btn {
+  padding: 12px 28px; border: 0; font-size: 14px; letter-spacing: .05em; color: #8F99A4;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+body.cal-body .cal-filtro-btn:hover, body.cal-body .cal-filtro-btn:focus-visible { color: #fff; background: rgba(255, 255, 255, .12); }
+body.cal-body .cal-filtro-btn.ativo { color: #fff; background: linear-gradient(180deg, #FF2015, #C20500); }
+body.cal-body .cal-estado { background: rgba(14, 16, 20, .75); border: 1px dashed rgba(255, 255, 255, .16); border-radius: 14px; backdrop-filter: blur(6px); }
+
+/* ---------- Bilhete VIP ---------- */
+body.cal-body .vip-wrap { margin-bottom: 46px; }
+body.cal-body .vip-sec-label { gap: 14px; margin-bottom: 18px; font-size: 15px; font-style: italic; letter-spacing: .07em; }
+body.cal-body .vip-sec-label::before { width: 38px; height: 4px; }
+body.cal-body .bilhete-vip {
+  border-radius: 20px; border: 1px solid rgba(255, 255, 255, .16);
+  background: linear-gradient(135deg, #160709, #0B0C0F 55%, #120708);
+  box-shadow: 0 0 0 1px rgba(225, 6, 0, .22), 0 24px 56px rgba(0, 0, 0, .65), 0 0 70px rgba(225, 6, 0, .10);
+}
+body.cal-body .bilhete-vip.rasgado { border-color: rgba(225, 6, 0, .55); }
+body.cal-body .bilhete-corpo {
+  padding: 30px 34px 26px 46px; border-radius: 20px 0 0 20px; overflow: hidden;
+  background:
+    radial-gradient(90% 170% at 0% 50%, rgba(225, 6, 0, .50), rgba(130, 4, 6, .22) 38%, transparent 70%),
+    radial-gradient(60% 130% at 90% 15%, rgba(225, 6, 0, .22), transparent 65%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 15px),
+    linear-gradient(135deg, #1B0A0D, #0D0E12);
+}
+body.cal-body .bilhete-vip.rasgado .bilhete-corpo { border-radius: 20px 0 0 0; }
+body.cal-body .bilhete-corpo::before { width: 10px; box-shadow: 0 0 22px rgba(225, 6, 0, .8); border-radius: 0; }
+body.cal-body .bilhete-corpo > * { position: relative; z-index: 1; }
+/* foto do carro (img/logos/Home/equipas-carro.webp) a ocupar o lado direito do corpo, a esbater para a esquerda */
+body.cal-body .bilhete-corpo::after {
+  content: ""; position: absolute; z-index: 0; top: 0; bottom: 0; right: -6%; left: auto; width: 74%;
+  background: url("img/logos/Home/equipas-carro.webp") 42% 62% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .55) 18%, #000 42%);
+  mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .55) 18%, #000 42%);
+  opacity: .95; pointer-events: none;
+}
+body.cal-body .bilhete-badges { gap: 10px 14px; }
+body.cal-body .vip-pill { padding: 8px 22px; font-size: 14px; letter-spacing: .06em; font-style: italic; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); background: linear-gradient(180deg, #FF2015, #C80500); }
+body.cal-body .vip-round {
+  padding: 7px 22px; font-size: 14px; letter-spacing: .06em; font-style: italic; border: 0; border-radius: 0; color: var(--cal-gold);
+  background: rgba(243, 182, 31, .10); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(243, 182, 31, .6);
+}
+body.cal-body .vip-countdown {
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 20px; font-size: 14px; letter-spacing: .03em;
+  background: rgba(8, 9, 11, .72); border: 0; border-radius: 0; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+body.cal-body .vip-countdown .cal-ico { width: 18px; height: 18px; }
+body.cal-body .bilhete-titulo { margin-top: 20px !important; font-size: clamp(28px, 3.9vw, 62px); letter-spacing: -.005em; text-shadow: 0 4px 22px rgba(0, 0, 0, .6); }
+body.cal-body .bilhete-circuito-linha { gap: 8px 0; margin-top: 16px; font-size: clamp(15px, 1.35vw, 21px); }
+body.cal-body .bilhete-circuito-linha strong { display: inline-flex; align-items: center; gap: 10px; padding-right: 22px; color: #fff; }
+body.cal-body .bilhete-circuito-linha strong .cal-ico { width: 20px; height: 20px; color: var(--cal-red); }
+body.cal-body .bilhete-circuito-linha span { padding: 0 22px; border-left: 1px solid rgba(255, 255, 255, .22); color: #C3CAD1; }
+body.cal-body .bilhete-rodape-corpo { padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .10); }
+body.cal-body .bilhete-dica { gap: 12px; font-size: 14px; }
+body.cal-body .bilhete-dica-ponto {
+  position: relative; width: 22px; height: 22px; border-radius: 50%; background: transparent; box-shadow: none; animation: none;
+  border: 1.5px solid var(--cal-red);
+}
+body.cal-body .bilhete-dica-ponto::before { content: "i"; position: absolute; inset: 0; display: grid; place-items: center; font: italic 700 13px/1 Georgia, serif; color: var(--cal-red); }
+body.cal-body .bilhete-vip.rasgado .bilhete-dica-ponto { background: transparent; border-color: #22C55E; box-shadow: none; }
+body.cal-body .bilhete-vip.rasgado .bilhete-dica-ponto::before { content: "✓"; font: 700 12px/1 Archivo, sans-serif; color: #22C55E; }
+body.cal-body .bilhete-acao-btn {
+  gap: 12px; padding: 12px 30px; font-size: 15px; font-style: italic; letter-spacing: .03em; border-radius: 12px;
+  background: rgba(8, 9, 11, .78); border: 1.5px solid rgba(255, 40, 30, .85); box-shadow: 0 0 22px rgba(225, 6, 0, .28);
+}
+body.cal-body .bilhete-acao-btn::before { content: ""; width: 20px; height: 20px; background: var(--cal-star) center / contain no-repeat; }
+
+/* picotado + tesoura */
+body.cal-body .bilhete-picotado::before { border-left: 2px dashed rgba(255, 255, 255, .30); }
+body.cal-body .picotado-entalhe-a, body.cal-body .picotado-entalhe-b { width: 28px; height: 28px; background: #07080A; border: 1px solid rgba(255, 255, 255, .22); }
+body.cal-body .picotado-entalhe-a { top: -15px; }
+body.cal-body .picotado-entalhe-b { bottom: -15px; }
+body.cal-body .btn-tesoura { width: 44px; height: 44px; background: #0C0D10; border: 1px solid rgba(255, 255, 255, .22); color: rgba(255, 255, 255, .55); box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
+body.cal-body .bilhete-picotado:hover .btn-tesoura, body.cal-body .btn-tesoura:focus-visible { color: #fff; border-color: var(--cal-red); background: #1A0B0D; }
+
+/* canhoto */
+body.cal-body .bilhete-canhoto {
+  padding: 26px 30px 26px 28px; border-radius: 0 20px 20px 0; gap: 14px;
+  background:
+    radial-gradient(100% 70% at 100% 0%, rgba(225, 6, 0, .22), transparent 70%),
+    linear-gradient(180deg, rgba(40, 14, 17, .75), rgba(12, 13, 16, .94) 62%),
+    #101216;
+}
+body.cal-body .bilhete-canhoto > .canhoto-topo { gap: 8px; justify-content: flex-start; flex-wrap: nowrap; }
+body.cal-body .bilhete-canhoto > .canhoto-topo span {
+  white-space: nowrap; padding: 6px 12px; font-size: 11px; letter-spacing: .03em; font-style: italic; color: #fff;
+  background: rgba(255, 255, 255, .07); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+body.cal-body .bilhete-canhoto > .canhoto-topo .canhoto-admit { color: #FFB020; background: rgba(255, 140, 0, .22); box-shadow: inset 0 0 0 1px rgba(255, 140, 0, .5); }
+body.cal-body .canhoto-data { font-size: clamp(34px, 3vw, 48px); }
+body.cal-body .canhoto-local { font-size: 17px; font-style: italic; color: #B3BBC4; }
+body.cal-body .canhoto-barcode { height: 36px; opacity: .92; }
+body.cal-body .bilhete-canhoto > div:last-child .canhoto-topo { font-size: 14px; letter-spacing: .04em; font-style: italic; color: #fff; }
+body.cal-body .bilhete-vip.rasgado .bilhete-canhoto { border-radius: 14px; }
+
+/* painel de detalhes (depois de destacar) */
+body.cal-body .bilhete-detalhes-grid { background: rgba(6, 7, 9, .66); border-radius: 0 0 20px 20px; }
+body.cal-body .det-bloco { background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .10); border-radius: 14px; }
+body.cal-body .sessao-item, body.cal-body .circuito-dado, body.cal-body .meteo-hero, body.cal-body .meteo-cel { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .09); }
+
+/* ecrãs médios e telemóvel */
+@media (min-width: 768px) { body.cal-body .bilhete-topo { grid-template-columns: 1fr 48px 300px; } }
+@media (max-width: 1180px) { body.cal-body .bilhete-corpo::after { width: 100%; right: 0; opacity: .5; } }
+@media (max-width: 767px) {
+  body.cal-body .cal-toolbar { padding: 14px 14px 14px 22px; }
+  body.cal-body .cal-meta > * { padding: 0 14px 0 0; border-left: 0 !important; }
+  body.cal-body .cal-meta > .cal-tz-chip { margin-left: 0; padding: 8px 20px; }
+  body.cal-body .cal-filtro-btn { padding: 11px 18px; font-size: 12px; }
+  body.cal-body .bilhete-corpo { padding: 24px 20px 20px 28px; border-radius: 20px 20px 0 0; }
+  body.cal-body .bilhete-canhoto { border-radius: 0 0 20px 20px; }
+  body.cal-body .bilhete-circuito-linha span { border-left: 0; padding: 0 0 0 12px; }
+  body.cal-body .picotado-entalhe-a { left: -15px; top: 50%; }
+  body.cal-body .picotado-entalhe-b { right: -15px; left: auto; top: 50%; bottom: auto; }
+}
+
+/* ---------- Passaporte de corridas (carimbos) ---------- */
+body.cal-body .passaporte-sec-header { margin: 46px 0 22px; align-items: center; }
+body.cal-body .passaporte-sec-header h3 { display: flex; align-items: center; gap: 16px; font-size: clamp(22px, 2.4vw, 34px); font-stretch: 125%; letter-spacing: .005em; }
+body.cal-body .passaporte-sec-header h3::before { content: ""; width: 38px; height: 4px; flex: none; background: var(--cal-red); transform: skewX(-24deg); box-shadow: 0 0 14px rgba(225, 6, 0, .6); }
+body.cal-body .passaporte-sec-header span { font-size: 15px; color: #B3BBC4; }
+body.cal-body .passaporte-grelha { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 22px; }
+body.cal-body .passaporte-cartao {
+  min-height: 250px; padding: 22px 24px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .18);
+  background:
+    radial-gradient(70% 60% at 85% 100%, rgba(225, 6, 0, .14), transparent 70%),
+    radial-gradient(60% 50% at 0% 0%, rgba(255, 255, 255, .05), transparent 70%),
+    linear-gradient(160deg, rgba(28, 30, 36, .86), rgba(10, 11, 14, .92));
+  backdrop-filter: blur(6px); box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+}
+body.cal-body .passaporte-cartao:hover { border-color: rgba(255, 255, 255, .34); }
+body.cal-body .passaporte-cartao::before { display: none; }
+/* número da etapa em contorno, como textura de fundo */
+body.cal-body .passaporte-cartao::after {
+  content: attr(data-etapa); position: absolute; left: 12px; bottom: -34px; z-index: 0; pointer-events: none;
+  font-size: 170px; font-weight: 900; font-style: italic; font-stretch: 125%; line-height: 1;
+  color: transparent; -webkit-text-stroke: 1.5px rgba(255, 255, 255, .07);
+}
+body.cal-body .passaporte-topo { font-size: 14px; font-style: italic; letter-spacing: .06em; }
+body.cal-body .passaporte-serie { font-style: normal; font-weight: 600; letter-spacing: .04em; }
+body.cal-body .passaporte-gp { margin-bottom: 6px; font-size: clamp(24px, 2.1vw, 32px); font-stretch: 125%; color: #fff; }
+body.cal-body .passaporte-circuito { font-size: 15px; color: #D1D6DC; }
+body.cal-body .passaporte-pais { font-size: 12px; max-width: 46%; }
+
+body.cal-body .carimbo-vencedor {
+  min-width: 176px; padding: 12px 20px 10px; border: 3px solid rgba(255, 43, 36, .92); border-radius: 12px; color: #FF3B30;
+  background: linear-gradient(160deg, rgba(255, 30, 20, .26), rgba(150, 6, 4, .16));
+  box-shadow: inset 0 0 0 2px rgba(255, 59, 48, .18), 0 0 24px rgba(225, 6, 0, .40); filter: none;
+}
+body.cal-body .carimbo-selo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 4px; padding: 0; border: 0; font-size: 15px; letter-spacing: .06em; opacity: 1; }
+body.cal-body .carimbo-selo::before { content: ""; width: 18px; height: 18px; flex: none; background: var(--cal-check) center / contain no-repeat; }
+body.cal-body .carimbo-data { font-size: 15px; letter-spacing: .05em; }
+body.cal-body .carimbo-piloto { font-size: 19px; margin-top: 3px; }
+body.cal-body .carimbo-equipa { font-size: 11px; }
+body.cal-body .passaporte-cartao.futura { border: 1px dashed rgba(255, 255, 255, .22); background: linear-gradient(160deg, rgba(20, 22, 27, .72), rgba(9, 10, 12, .85)); min-height: 190px; }
+body.cal-body .visto-pendente { border-color: rgba(255, 255, 255, .28); color: #B3BBC4; }
+@media (max-width: 767px) {
+  body.cal-body .passaporte-grelha { grid-template-columns: 1fr; }
+  body.cal-body .passaporte-pais { max-width: none; }
+}
+
+/* ---------- Rodapé (igual ao da página inicial) ---------- */
+.cal-footer {
+  position: relative; z-index: 1; margin-top: auto; overflow: hidden;
+  background: url("img/logos/calendario/rodape-fundo.webp") center / cover no-repeat, #050507;
+}
+.cal-credits { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 0; font-size: 12px; line-height: 1.5; color: #6F7882; }
+.cal-footer-inner { position: relative; z-index: 1; width: min(1480px, calc(100% - 120px)); margin: 0 auto; padding: 18px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cal-footer-brand { display: flex; align-items: baseline; gap: 16px; }
+.cal-footer-brand strong { font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 17px; color: #fff; }
+.cal-footer-brand span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #9CA3AF; }
+.cal-f1-mark { font-style: italic; font-weight: 900; font-size: 28px; letter-spacing: -.04em; color: #E10600; }
+.cal-footer-inner p { margin: 0; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #9CA3AF; }
+@media (max-width: 767px) {
+  .cal-credits, .cal-footer-inner { width: calc(100% - 32px); }
+  .cal-footer-inner { flex-direction: column; text-align: center; }
+  .cal-footer-brand { flex-direction: column; align-items: center; gap: 4px; }
+}
+
+/* ---------- Mini bilhetes (corridas já realizadas) ---------- */
+body.cal-body .mini-grelha { grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 26px; }
+.mini-bilhete {
+  position: relative; display: grid; grid-template-columns: 1fr 30px 200px; min-height: 214px;
+  border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16);
+  background: linear-gradient(135deg, #160709, #0B0C0F 55%, #120708);
+  box-shadow: 0 0 0 1px rgba(225, 6, 0, .16), 0 16px 38px rgba(0, 0, 0, .55);
+  transition: transform .22s ease, border-color .22s ease;
+}
+.mini-bilhete:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, .32); }
+.mini-corpo {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 10px 14px; align-items: end; min-width: 0;
+  padding: 20px 22px 18px 32px; border-radius: 18px 0 0 18px; overflow: hidden;
+  background:
+    radial-gradient(90% 170% at 0% 50%, rgba(225, 6, 0, .42), rgba(130, 4, 6, .18) 38%, transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 15px),
+    linear-gradient(135deg, #1B0A0D, #0D0E12);
+}
+.mini-corpo::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: linear-gradient(180deg, var(--cal-red) 0%, #8A0400 65%, var(--cal-gold) 100%); box-shadow: 0 0 18px rgba(225, 6, 0, .7); }
+/* mesma foto do bilhete grande */
+.mini-corpo::after {
+  content: ""; position: absolute; z-index: 0; top: 0; bottom: 0; right: -8%; width: 78%;
+  background: url("img/logos/Home/equipas-carro.webp") 30% 62% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .55) 20%, #000 46%);
+  mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .55) 20%, #000 46%);
+  opacity: .5; pointer-events: none;
+}
+.mini-corpo > * { position: relative; z-index: 1; }
+.mini-topo { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; font-style: italic; letter-spacing: .06em; text-transform: uppercase; color: var(--cal-gold); }
+.mini-serie { color: #9AA4AE; font-style: normal; font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.mini-info { grid-column: 1; grid-row: 2; min-width: 0; align-self: end; }
+.mini-gp { margin: 0 0 8px; font-size: clamp(22px, 1.9vw, 28px); font-style: italic; font-weight: 900; font-stretch: 125%; text-transform: uppercase; line-height: 1.02; color: #fff; text-shadow: 0 3px 16px rgba(0, 0, 0, .6); }
+.mini-circuito { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 14px; color: #C3CAD1; }
+.mini-circuito strong { display: inline-flex; align-items: center; gap: 8px; padding-right: 14px; color: #fff; font-weight: 700; }
+.mini-circuito strong .cal-ico { width: 16px; height: 16px; color: var(--cal-red); }
+.mini-circuito span { padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, .22); }
+body.cal-body .mini-corpo .carimbo-vencedor { background: linear-gradient(160deg, rgba(60, 5, 5, .88), rgba(24, 3, 3, .84)); position: relative; grid-column: 2; grid-row: 2; align-self: end; margin-right: 4px; min-width: 150px; padding: 9px 14px 8px; }
+.mini-corpo .carimbo-selo { font-size: 13px; margin-bottom: 3px; }
+.mini-corpo .carimbo-selo::before { width: 16px; height: 16px; }
+.mini-corpo .carimbo-data { font-size: 13px; }
+.mini-corpo .carimbo-piloto { font-size: 17px; }
+.mini-corpo .carimbo-equipa { font-size: 10px; }
+.mini-bilhete:hover .carimbo-vencedor { transform: rotate(calc(var(--rot, -7deg) + 2deg)) scale(1.03); }
+
+/* picotado */
+.mini-picotado { position: relative; }
+.mini-picotado::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: 50%; transform: translateX(-50%); border-left: 2px dashed rgba(255, 255, 255, .30); }
+.mini-entalhe-a, .mini-entalhe-b { position: absolute; left: 50%; width: 24px; height: 24px; border-radius: 50%; transform: translateX(-50%); background: #07080A; border: 1px solid rgba(255, 255, 255, .22); }
+.mini-entalhe-a { top: -13px; }
+.mini-entalhe-b { bottom: -13px; }
+
+/* canhoto */
+.mini-canhoto {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 18px 20px 18px 18px; border-radius: 0 18px 18px 0;
+  background: radial-gradient(100% 70% at 100% 0%, rgba(225, 6, 0, .20), transparent 70%), linear-gradient(180deg, rgba(40, 14, 17, .75), rgba(12, 13, 16, .94) 62%), #101216;
+}
+.mini-canhoto-topo { display: flex; gap: 6px; flex-wrap: nowrap; }
+.mini-canhoto-topo span { white-space: nowrap; padding: 5px 10px; font-size: 10px; font-weight: 800; font-style: italic; letter-spacing: .03em; text-transform: uppercase; color: #fff; background: rgba(255, 255, 255, .07); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.mini-canhoto-topo .canhoto-admit { color: #FFB020; background: rgba(255, 140, 0, .22); }
+.mini-canhoto-centro { display: flex; flex-direction: column; gap: 2px; }
+.mini-canhoto-data { font-size: 34px; font-weight: 900; font-style: italic; font-stretch: 118%; line-height: 1.05; color: #fff; }
+.mini-canhoto-local { font-size: 14px; font-style: italic; color: #B3BBC4; }
+.mini-canhoto .canhoto-barcode { height: 26px; }
+.mini-canhoto-base { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12px; font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .04em; color: #fff; }
+
+@media (max-width: 767px) {
+  body.cal-body .mini-grelha { grid-template-columns: 1fr; }
+  .mini-bilhete { grid-template-columns: 1fr; grid-template-rows: auto 30px auto; }
+  .mini-corpo { grid-template-columns: 1fr; padding: 18px 18px 16px 26px; border-radius: 18px 18px 0 0; }
+  .mini-info { grid-row: auto; }
+  .mini-corpo .carimbo-vencedor { grid-column: 1; grid-row: auto; justify-self: end; }
+  .mini-picotado::before { top: 50%; bottom: auto; left: 14px; right: 14px; width: auto; transform: translateY(-50%); border-left: 0; border-top: 2px dashed rgba(255, 255, 255, .30); }
+  .mini-entalhe-a { left: -13px; top: 50%; transform: translateY(-50%); }
+  .mini-entalhe-b { left: auto; right: -13px; top: 50%; bottom: auto; transform: translateY(-50%); }
+  .mini-canhoto { border-radius: 0 0 18px 18px; padding: 16px 18px 18px; }
+}
+
+/* ===== FUNDO ÚNICO (bloco igual em todos os CSS) ===== */
+html { background: #07080a !important; scrollbar-gutter: stable; }
+html body { background: transparent !important; }
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: url("img/logos/Home/fundo-home.webp") center top / cover no-repeat;
+}

@@ -501,7 +501,7 @@
         }).format(new Date());
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-          feedMessage.textContent = "Arquivo atualizado · " + archive.length + " histórias";
+          feedMessage.textContent = ""; // a etiqueta junto ao carro já mostra a hora e o total
         } catch (error) {
           feedMessage.textContent = "Feed atualizado, mas o arquivo local não pôde ser gravado: " + error.message;
         }

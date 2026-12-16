@@ -1,0 +1,144 @@
+/* =====================================================================
+   PÁGINA DE NOTÍCIAS — aspeto "Pista Aberta" (topo com carro, cartão principal em vermelho)
+   Carrega DEPOIS do estilo.css e só afeta body.news-page.
+   O menu vem do navbar.js e não é alterado aqui.
+   ===================================================================== */
+
+body.news-page {
+  --editorial-red: #E10600;
+  --nr-line: rgba(255, 255, 255, .13);
+  --nr-glass: rgba(13, 14, 17, .74);
+  background: transparent !important;
+  overflow-x: clip;
+}
+
+/* o menu está todo no navbar.js (igual em todas as páginas) */
+
+/* ---------- coluna principal ---------- */
+.editorial-shell { width: calc(100% - 48px); padding: 0 0 96px; }
+@media (min-width: 1100px) { .editorial-shell { width: min(1280px, 65.5vw); } }
+
+/* ---------- topo ---------- */
+.editorial-intro { position: relative; display: block; min-height: clamp(210px, 16.2vw, 330px); margin-bottom: 0; padding-top: clamp(34px, 3vw, 52px); }
+.editorial-copy { position: relative; z-index: 2; max-width: 62%; }
+.editorial-eyebrow {
+  display: flex; align-items: center; gap: 9px; margin-bottom: 14px;
+  color: #ff4a43; font-size: clamp(9px, .78vw, 12px); letter-spacing: .17em;
+}
+.editorial-eyebrow::before { content: ""; width: 14px; height: 2px; background: #ff2a35; box-shadow: 0 0 8px rgba(255, 42, 53, .8); }
+.editorial-eyebrow span { padding: 0 2px; color: #ff4a43; }
+.editorial-intro h1 {
+  font-family: "Archivo", "Inter", system-ui, sans-serif; font-style: italic; font-weight: 900; font-stretch: 118%;
+  font-size: clamp(30px, 3.7vw, 66px); line-height: .98; letter-spacing: -.02em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 0 24px rgba(225, 6, 0, .55), 0 3px 20px rgba(0, 0, 0, .75);
+}
+.editorial-intro h1 span { color: #fff; }
+.editorial-deck { max-width: 520px; margin-top: 16px; color: #cdd0d5; font-size: clamp(12px, .95vw, 15px); }
+
+/* carro: ocupa o lado direito até à borda do ecrã e esbate-se no fundo */
+.editorial-art { position: absolute; z-index: 1; top: 0; right: calc(50% - 50vw); width: min(52vw, 1000px); aspect-ratio: 750 / 234; pointer-events: none; }
+.editorial-car {
+  display: block; width: 100%; height: 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 26%), linear-gradient(to bottom, transparent 0%, #000 9%, #000 80%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, #000 26%), linear-gradient(to bottom, transparent 0%, #000 9%, #000 80%, transparent 100%);
+  mask-composite: intersect;
+}
+/* etiqueta de estado, por cima do carro (na mesma posição do desenho) */
+.editorial-live {
+  position: absolute; left: 55.5%; top: 70.2%; transform: translateX(-50%); width: max-content; min-width: 29.8%; height: 16%; padding: 0 1.4em;
+  display: flex; align-items: center; justify-content: center; gap: .9em;
+  border: 1px solid rgba(255, 255, 255, .11); border-radius: 999px; background: rgba(8, 9, 12, .95);
+  color: #aeb3ba; font-size: clamp(8px, .76vw, 13px); white-space: nowrap;
+}
+.editorial-live strong { color: #fff; font-weight: 700; }
+.live-dot { width: .7em; height: .7em; flex: none; border-radius: 50%; background: #ff3030; box-shadow: 0 0 9px rgba(255, 48, 48, .8); }
+.live-divider { width: 1px; height: 1.2em; background: rgba(255, 255, 255, .22); }
+.editorial-message { position: relative; z-index: 2; margin: 0 0 10px; }
+
+/* ---------- cartão principal ---------- */
+.hero-slot { position: relative; z-index: 2; margin-bottom: clamp(40px, 5vw, 74px); }
+.hero-split-card {
+  grid-template-columns: 1.18fr 1fr; min-height: clamp(300px, 24vw, 430px);
+  border: 1.5px solid rgba(255, 52, 46, .7); border-radius: 15px;
+  background: linear-gradient(135deg, #15171b, #0d0e11 70%);
+  box-shadow: 0 0 0 1px rgba(255, 40, 30, .16), 0 0 30px rgba(225, 6, 0, .34), 0 20px 54px rgba(0, 0, 0, .65);
+}
+.hero-image { min-height: 100%; }
+.hero-copy { padding: clamp(24px, 3.2vw, 52px); }
+.hero-kicker { margin-bottom: clamp(14px, 1.6vw, 24px); gap: 12px; }
+.category-tag {
+  min-height: 19px; padding: 3px 7px; border-radius: 3px; background: #e10600; font-size: 9px; letter-spacing: .06em;
+  box-shadow: 0 0 10px rgba(225, 6, 0, .55);
+}
+.article-date { color: #aab0b8; }
+.hero-title { max-width: 520px; font-size: clamp(22px, 2.35vw, 42px); font-weight: 700; letter-spacing: -.03em; line-height: 1.13; color: #fff; }
+.hero-source { margin-top: clamp(10px, 1.1vw, 16px); color: #9ca2ab; font-size: 11px; }
+.pill-button {
+  min-height: 38px; margin-top: clamp(18px, 2.2vw, 32px); padding: 0 18px; border-radius: 8px;
+  background: linear-gradient(180deg, #f21d1d, #cf0606); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  box-shadow: 0 0 20px rgba(255, 30, 30, .5), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.pill-button:hover { background: linear-gradient(180deg, #ff2a2a, #d90808); }
+
+/* ---------- secções ---------- */
+.editorial-section { margin-top: clamp(48px, 5vw, 72px); }
+.section-heading { align-items: center; margin-bottom: 22px; }
+.section-kicker { display: flex; align-items: center; gap: 9px; color: #ff4a43; }
+.section-kicker::before { content: ""; width: 14px; height: 2px; background: #ff2a35; box-shadow: 0 0 8px rgba(255, 42, 53, .8); }
+.section-heading h2 {
+  font-family: "Archivo", "Inter", system-ui, sans-serif; font-style: italic; font-weight: 900; font-stretch: 118%;
+  font-size: clamp(20px, 2.1vw, 32px); letter-spacing: 0; text-transform: uppercase; color: #fff;
+}
+.section-link { color: #d7d9dc !important; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; font-weight: 700; }
+.section-note { color: #9aa0a8; }
+
+/* cartões em vidro escuro, com contorno que fica vermelho ao passar o rato */
+.latest-lead-card, .latest-secondary-card, .archive-card, .driver-card,
+.video-feature-card, .video-list-item, .video-thumb-button, .important-panel {
+  border-color: var(--nr-line); border-radius: 14px; background: var(--nr-glass);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.latest-lead-card { border-color: rgba(255, 52, 46, .6); box-shadow: 0 0 0 1px rgba(255, 40, 30, .12), 0 0 24px rgba(225, 6, 0, .28), 0 14px 36px rgba(0, 0, 0, .55); }
+.latest-secondary-card:hover, .archive-card:hover, .important-button:hover, .video-list-item:hover, .video-thumb-button:hover {
+  border-color: rgba(255, 60, 55, .7); box-shadow: 0 0 22px rgba(225, 6, 0, .28), 0 12px 32px rgba(0, 0, 0, .5);
+}
+.important-panel { padding: 18px 18px 8px 20px; border: 1px solid var(--nr-line); }
+.important-number { color: #ff3b35; }
+.driver-card:hover, .driver-card.is-selected { box-shadow: 0 0 22px color-mix(in srgb, var(--team-colour) 45%, transparent), 0 12px 32px rgba(0, 0, 0, .5); }
+.clear-filter { border-color: rgba(255, 255, 255, .22); color: #cdd0d5; }
+.clear-filter:hover { border-color: rgba(255, 60, 55, .7); color: #fff; }
+
+/* paginação */
+.page-button, .reader-nav-button {
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px; background: rgba(13, 14, 17, .75); color: #e8eaed; font-weight: 700;
+}
+.page-button:hover:not(:disabled), .reader-nav-button:hover:not(:disabled) { border-color: rgba(255, 60, 55, .75); box-shadow: 0 0 16px rgba(225, 6, 0, .3); }
+
+/* janela de leitura */
+.reader-dialog { border: 1px solid rgba(255, 52, 46, .55); border-radius: 16px; box-shadow: 0 0 30px rgba(225, 6, 0, .28), 0 24px 70px rgba(0, 0, 0, .7); }
+
+/* rodapé */
+.editorial-footer { margin-top: 10px; padding: 22px 0 28px; border-top: 1px solid rgba(225, 6, 0, .5); background: rgba(0, 0, 0, .6); color: #7a818a; }
+.editorial-footer-inner { width: calc(100% - 48px); margin: 0 auto; font-size: 11px; }
+@media (min-width: 1100px) { .editorial-footer-inner { width: min(1280px, 65.5vw); } }
+
+/* ---------- ecrãs menores ---------- */
+@media (max-width: 899px) {
+  .editorial-intro { min-height: 0; padding-top: 34px; }
+  .editorial-copy { max-width: none; }
+  .editorial-art { position: relative; right: auto; width: 100%; margin: 6px 0 -8px; }
+  .editorial-live { font-size: clamp(8px, 2.1vw, 12px); }
+  .hero-split-card { grid-template-columns: 1fr; }
+  .hero-image { min-height: 230px; }
+}
+
+/* ===== FUNDO ÚNICO (bloco igual em todos os CSS) ===== */
+html { background: #07080a !important; scrollbar-gutter: stable; }
+html body { background: transparent !important; }
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: url("img/logos/Home/fundo-home.webp") center top / cover no-repeat;
+}

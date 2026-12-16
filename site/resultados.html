@@ -3,76 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080A">
 <title>Resultados da Temporada · Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
-<style>
-:root{
-  --team:#E10600; --bg:#0B0D10; --panel:#14181D; --panel2:#1B2128; --ink:#F2F4F6; --muted:#9AA4AE; --line:#262E36;
-  color-scheme:dark;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-}
-html{scroll-padding-top:90px;scroll-behavior:smooth}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.5}
-.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
-.disp{font-style:italic;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.98;margin:0}
-
-/* cabeçalho e controlos */
-.resultados-sec{padding:48px 0 64px}
-.resultados-sec h1{font-size:clamp(28px,4vw,42px);margin-bottom:8px}
-.subtitulo{color:var(--muted);margin:0 0 28px;font-size:15px}
-
-.controlos{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
-.grupo-btns{display:flex;flex-wrap:wrap;gap:8px}
-
-.btn-tab,.btn-sort{
-  background:var(--panel);
-  color:var(--muted);
-  border:1px solid var(--line);
-  padding:10px 16px;
-  border-radius:6px;
-  font-family:inherit;
-  font-size:14px;
-  font-weight:700;
-  text-transform:uppercase;
-  letter-spacing:.05em;
-  cursor:pointer;
-  transition:all .15s ease;
-}
-.btn-tab:hover,.btn-sort:hover{color:var(--ink);border-color:var(--muted)}
-.btn-tab.ativo{background:var(--team);color:#fff;border-color:var(--team)}
-.btn-sort.ativo{background:var(--panel2);color:var(--ink);border-color:var(--team)}
-
-/* tabela */
-.tabela-box{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
-.tabela{width:100%;border-collapse:collapse;text-align:left}
-.tabela thead{background:var(--panel2);border-bottom:1px solid var(--line)}
-.tabela th{padding:14px 18px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
-.tabela tbody tr{border-bottom:1px solid var(--line)}
-.tabela tbody tr:last-child{border-bottom:none}
-.tabela tbody tr:hover{background:rgba(255,255,255,.03)}
-.tabela td{padding:14px 18px;white-space:nowrap}
-
-.pos{font-weight:800;font-style:italic;width:60px}
-.barra-cor{display:inline-block;width:4px;height:18px;border-radius:2px;margin-right:10px;vertical-align:middle}
-.equipa-sub{color:var(--muted);font-size:13px;margin-left:8px}
-.destaque-col{color:var(--ink);font-weight:800}
-.estado-msg{text-align:center;padding:32px;color:var(--muted)}
-
-.rodape{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:13px;text-align:center}
-</style>
+<link rel="stylesheet" href="resultados.css?v=3">
 </head>
-<body>
+<body class="pag-resultados">
 <header class="nav"></header>
 
-<main class="wrap resultados-sec">
-  <h1 class="disp">Resultados da Temporada</h1>
-  <p class="subtitulo">Classificação, vitórias, pódios e abandonos (DNFs) atualizados.</p>
+<div class="hero-res">
+  <div class="car-box" aria-hidden="true"><img src="img/logos/resultados/carros-hero.webp" alt="" onerror="this.parentNode.style.display='none'"></div>
+  <div class="wrap hero-in">
+    <p class="eyebrow">Classificações</p>
+    <h1 class="disp">Resultados da Temporada</h1>
+    <p class="subtitulo">Classificação, vitórias, pódios e abandonos (DNFs) atualizados.</p>
+  </div>
+</div>
 
+<main class="wrap resultados-sec">
   <div class="controlos">
     <!-- Alternar entre Pilotos e Equipas -->
     <div class="grupo-btns">
@@ -108,10 +58,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system
   </div>
 </main>
 
-<footer class="rodape"><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários.</div></footer>
+<footer class="eq-footer">
+  <p class="eq-credits">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Os nomes e as marcas pertencem aos respetivos proprietários. Dados: API Jolpica (Ergast).</p>
+  <div class="eq-footer-inner">
+    <div class="eq-footer-brand"><strong>Pista Aberta</strong><span>Tudo sobre a Fórmula 1</span></div>
+    <span class="eq-f1-mark" aria-label="F1">F1</span>
+    <p>Velocidade · Estratégia · Emoção</p>
+  </div>
+</footer>
 
 <script src="navbar.js"></script>
 <script src="equipas-data.js"></script>
-<script src="resultados.js?v=1"></script>
+<script src="resultados.js?v=3"></script>
+<script src="rodape.js"></script>
 </body>
 </html>

@@ -62,7 +62,8 @@ document.addEventListener("DOMContentLoaded", function () {
     interlagos: "br-1940",
     vegas: "us-2023",
     losail: "qa-2004",
-    yas_marina: "ae-2009"
+    yas_marina: "ae-2009",
+    madring: "es-2026"
   };
 
   const badgeEstado = document.getElementById("badge-estado");
@@ -81,8 +82,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const trackStatusSource = document.getElementById("track-status-source");
   const tempAr = document.getElementById("temp-ar");
   const tempArBar = document.getElementById("temp-ar-bar");
+  const tempArDot = document.getElementById("temp-ar-dot");
   const tempPista = document.getElementById("temp-pista");
   const tempPistaBar = document.getElementById("temp-pista-bar");
+  const tempPistaDot = document.getElementById("temp-pista-dot");
   const chuva = document.getElementById("chuva");
   const weatherRain = document.getElementById("weather-rain");
   const rainConditionLabel = document.getElementById("rain-condition-label");
@@ -114,11 +117,24 @@ document.addEventListener("DOMContentLoaded", function () {
   const replaySeek = document.getElementById("replay-seek");
   const replayClock = document.getElementById("replay-clock");
   const replayCurrentLap = document.getElementById("replay-current-lap");
+  const mapCacheStatus = document.getElementById("map-cache-status");
+  const mapCacheStatusText = document.getElementById("map-cache-status-text");
+  const clearCacheBtn = document.getElementById("clear-openf1-cache");
+  const toggle3DViewBtn = document.getElementById("toggle-3d-view");
+  const toggleColorModeBtn = document.getElementById("toggle-color-mode");
+  const toggleTelemetryCardsBtn = document.getElementById("toggle-telemetry-cards");
+  const mapCalibrateToggle = document.getElementById("map-calibrate-toggle");
+  const mapCalibratePanel = document.getElementById("map-calibrate-panel");
+  const calibOffsetLat = document.getElementById("calib-offset-lat");
+  const calibOffsetLon = document.getElementById("calib-offset-lon");
+  const calibRotation = document.getElementById("calib-rotation");
+  const calibScale = document.getElementById("calib-scale");
+  const calibResetBtn = document.getElementById("calib-reset");
+  const calibLatVal = document.getElementById("calib-lat-val");
+  const calibLonVal = document.getElementById("calib-lon-val");
+  const calibRotVal = document.getElementById("calib-rot-val");
+  const calibScaleVal = document.getElementById("calib-scale-val");
 
-  let zoomAtual = 1;
-  let panX = 0;
-  let panY = 0;
-  let panZoomLigado = false;
   let sessaoEmDireto = false;
   let liveTimingRequestAtiva = false;
   let meteoLiveRecebida = false;
@@ -133,7 +149,6 @@ document.addEventListener("DOMContentLoaded", function () {
   let raceControlState = "green";
   let sectorFlagStates = {};
   let redFlagResumeTime = null;
-  let pontosCircuitoSvg = [];
   let openF1FallbackAllowed = false;
   let openF1Unauthorized = false;
   let selectedRaceKey = "";
@@ -155,9 +170,11 @@ document.addEventListener("DOMContentLoaded", function () {
   const circuitGeojsonCache = new Map();
   const circuitGeojsonRequests = new Map();
   let locationWindows = new Map();
+  let carDataWindows = new Map();
   let locationWindowCoverage = new Map();
   let locationWindowShort = new Set();
   let locationWindowFailures = new Map();
+  let mapControlsConfigured = false;
   let locationRequestTimer = null;
   let locationRequestController = null;
   let locationRequestInFlight = null;
@@ -210,12 +227,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function obterComposto(compound) {
     const valor = String(compound || "").toUpperCase();
-    if (valor.includes("SOFT") || valor === "S") return { label: "S", classe: "soft" };
-    if (valor.includes("MEDIUM") || valor === "M") return { label: "M", classe: "medium" };
-    if (valor.includes("HARD") || valor === "H") return { label: "H", classe: "hard" };
-    if (valor.includes("INTER")) return { label: "I", classe: "inter" };
-    if (valor.includes("WET")) return { label: "W", classe: "wet" };
-    return { label: valor || "—", classe: "" };
+    if (valor.includes("SOFT") || valor === "S") return { label: "Soft", classe: "soft" };
+    if (valor.includes("MEDIUM") || valor === "M") return { label: "Medium", classe: "medium" };
+    if (valor.includes("HARD") || valor === "H") return { label: "Hard", classe: "hard" };
+    if (valor.includes("INTER")) return { label: "Inter", classe: "inter" };
+    if (valor.includes("WET")) return { label: "Wet", classe: "wet" };
+    return { label: valor || "-", classe: "" };
   }
 
   function adicionarCelula(linha, valor, classe) {
@@ -477,77 +494,31 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function atualizarVisualizacaoTraçado() {
-    const svg = document.getElementById("svg-circuito");
-    if (!svg) return;
-
-    ["1", "2", "3"].forEach(numero => {
-      const segmento = svg.querySelector(`#sector-s${numero}`);
-      if (!segmento) return;
-      const estado = raceControlState === "red" ? "red" : sectorFlagStates[numero] || "normal";
-      segmento.dataset.flagState = estado;
+    window.PistaCircuitMap?.updateTrackStatus({
+      raceControlState,
+      sectorFlagStates
     });
-
-    const grupoBandeiras = svg.querySelector("#sector-flags");
-    if (grupoBandeiras) {
-      grupoBandeiras.replaceChildren();
-      if (raceControlState !== "red") {
-        ["1", "2", "3"].forEach(numero => {
-          if (sectorFlagStates[numero] !== "yellow") return;
-          const segmento = svg.querySelector(`#sector-s${numero}`);
-          if (!segmento) return;
-          const ponto = segmento.getPointAtLength(segmento.getTotalLength() / 2);
-          const ns = "http://www.w3.org/2000/svg";
-          const badge = document.createElementNS(ns, "g");
-          badge.classList.add("sector-flag-marker");
-          badge.setAttribute("transform", `translate(${ponto.x.toFixed(1)} ${ponto.y.toFixed(1)})`);
-          badge.setAttribute("aria-label", `Bandeira amarela no setor S${numero}`);
-          const fundo = document.createElementNS(ns, "circle");
-          fundo.setAttribute("r", "12");
-          const haste = document.createElementNS(ns, "path");
-          haste.setAttribute("d", "M-3 7V-7M-2 -7L6 -4L-2 -1Z");
-          badge.append(fundo, haste);
-          grupoBandeiras.appendChild(badge);
-        });
-      }
-    }
-
     atualizarMarcadorSafetyCar();
   }
 
   function atualizarMarcadorSafetyCar() {
-    const grupoSafetyCar = document.querySelector("#svg-circuito #safety-car-marker");
-    if (!grupoSafetyCar) return;
-    grupoSafetyCar.replaceChildren();
-    if (raceControlState !== "sc" || (trackerSource !== "live" && trackerSource !== "replay")) return;
-
-    const posicoes = projetarPosicoesWorker();
-    let ponto = posicoes.get("__safety_car__");
-    if (!ponto) {
-      const lider = trackerDrivers.find(piloto => Number(piloto.position) === 1);
-      const posicaoLider = lider && posicoes.get(String(lider.number));
-      if (!posicaoLider || !pontosCircuitoSvg.length) return;
-      const indiceMaisProximo = pontosCircuitoSvg.reduce((melhorIndice, candidato, indice) => {
-        const melhor = pontosCircuitoSvg[melhorIndice];
-        const distanciaCandidata = (candidato[0] - posicaoLider.x) ** 2 + (candidato[1] - posicaoLider.y) ** 2;
-        const distanciaMelhor = (melhor[0] - posicaoLider.x) ** 2 + (melhor[1] - posicaoLider.y) ** 2;
-        return distanciaCandidata < distanciaMelhor ? indice : melhorIndice;
-      }, 0);
-      ponto = obterPontoTrajeto((indiceMaisProximo + 6) / pontosCircuitoSvg.length);
+    if (raceControlState !== "sc" || (trackerSource !== "live" && trackerSource !== "replay")) {
+      window.PistaCircuitMap?.updateSafetyCar(null);
+      return;
     }
-    if (!ponto) return;
-
-    const ns = "http://www.w3.org/2000/svg";
-    const badge = document.createElementNS(ns, "g");
-    badge.classList.add("safety-car-marker");
-    badge.setAttribute("transform", `translate(${ponto.x.toFixed(1)} ${ponto.y.toFixed(1)})`);
-    const fundo = document.createElementNS(ns, "circle");
-    fundo.setAttribute("r", "15");
-    const texto = document.createElementNS(ns, "text");
-    texto.textContent = "SC";
-    const titulo = document.createElementNS(ns, "title");
-    titulo.textContent = "Safety Car";
-    badge.append(fundo, texto, titulo);
-    grupoSafetyCar.appendChild(badge);
+    const posicoes = projetarPosicoesWorker();
+    const sc = posicoes.get("__safety_car__");
+    if (sc && Number.isFinite(sc.lon) && Number.isFinite(sc.lat)) {
+      window.PistaCircuitMap?.updateSafetyCar([sc.lon, sc.lat]);
+      return;
+    }
+    const lider = trackerDrivers.find(piloto => Number(piloto.position) === 1);
+    const posLider = lider && posicoes.get(String(lider.number));
+    if (posLider && Number.isFinite(posLider.lon) && Number.isFinite(posLider.lat)) {
+      window.PistaCircuitMap?.updateSafetyCar([posLider.lon + 0.00018, posLider.lat + 0.00012]);
+    } else {
+      window.PistaCircuitMap?.updateSafetyCar(null);
+    }
   }
 
   function renderizarMensagensLive(feed, fonte = "RACE CONTROL", estimatedResumeTime = null, statusPista = null) {
@@ -585,21 +556,24 @@ document.addEventListener("DOMContentLoaded", function () {
       const etiquetaEvento = document.createElement("span");
       etiquetaEvento.className = "live-control-category";
       const bandeiraEtiqueta = String(bandeira).replace(/[_-]+/g, " ").trim();
-      etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Other";
-      cabecalho.append(horaElemento, etiquetaEvento);
-
       if (/(^|\W)RED(?:\s+FLAG)?($|\W)/.test(bandeiraNormalizada)
-        || /\bRED\s+FLAG\b|\bCHEQUERED(?: FLAG)?\b|\bCHECKERED(?: FLAG)?\b|\bSESSION SUSPENDED\b|\bSESSION ENDED\b|\bSESSION FINISHED\b|\bEND OF SESSION\b/.test(conteudoEvento)) {
+        || /\bRED\s+FLAG\b|\bCHEQUERED(?: FLAG)?\b|\bCHECKERED(?: FLAG)?\b|\bSESSION SUSPENDED\b|\bSESSION ENDED\b|\bSESSION FINISHED\b|\bEND OF SESSION\b|\bPIT EXIT CLOSED\b/.test(conteudoEvento)) {
         item.classList.add("live-flag-red");
+        etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Race Control";
       } else if (/GREEN/.test(conteudoEvento)) {
         item.classList.add("live-flag-green");
-      } else if (/BLUE/.test(conteudoEvento)) {
+        etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Track Clear";
+      } else if (/BLUE|\bRAIN\b|WEATHER|WET\b/.test(conteudoEvento)) {
         item.classList.add("live-flag-blue");
-      } else if (/YELLOW|INVESTIGATION|WARNING|SAFETY CAR|\bVSC\b|SLOW ZONE|INCIDENT/.test(conteudoEvento)) {
+        etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Weather";
+      } else if (/YELLOW|INVESTIGATION|WARNING|SAFETY CAR|\bVSC\b|SLOW ZONE|INCIDENT|STEWARDS/.test(conteudoEvento)) {
         item.classList.add("live-flag-yellow");
+        etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Caution";
       } else {
         item.classList.add("live-flag-neutral");
+        etiquetaEvento.textContent = [bandeiraEtiqueta, categoria].filter(Boolean).join(" - ") || "Other";
       }
+      cabecalho.append(horaElemento, etiquetaEvento);
 
       const texto = document.createElement("span");
       texto.className = "live-control-message-text";
@@ -1000,21 +974,7 @@ document.addEventListener("DOMContentLoaded", function () {
     renderizarMarcadoresRastreador();
   }
 
-  function obterBoundsRota() {
-    if (!pontosCircuitoSvg.length) return null;
-    const xs = pontosCircuitoSvg.map(ponto => ponto[0]);
-    const ys = pontosCircuitoSvg.map(ponto => ponto[1]);
-    return {
-      minX: Math.min(...xs),
-      maxX: Math.max(...xs),
-      minY: Math.min(...ys),
-      maxY: Math.max(...ys)
-    };
-  }
-
   function projetarPosicoesWorker() {
-    const bounds = obterBoundsRota();
-    if (!bounds) return new Map();
     const posicoes = Object.entries(trackerWorkerPositions)
       .map(([numero, posicao]) => [String(numero), Number(posicao?.X), Number(posicao?.Y), posicao])
       .filter(([, x, y, posicao]) => Number.isFinite(x) && Number.isFinite(y)
@@ -1022,22 +982,24 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!posicoes.length) return new Map();
 
     if (trackerPositionsAreSvg) {
-      return new Map(posicoes.map(([numero, x, y]) => [numero, { x, y }]));
+      return new Map(posicoes.map(([numero, x, y, posicao]) => [
+        numero,
+        {
+          lon: Number.isFinite(Number(posicao?.lon)) ? Number(posicao.lon) : x,
+          lat: Number.isFinite(Number(posicao?.lat)) ? Number(posicao.lat) : y,
+          speed: posicao?.speed ?? null
+        }
+      ]));
     }
 
-    const minX = Math.min(...posicoes.map(([, x]) => x));
-    const maxX = Math.max(...posicoes.map(([, x]) => x));
-    const minY = Math.min(...posicoes.map(([, , y]) => y));
-    const maxY = Math.max(...posicoes.map(([, , y]) => y));
-    const largura = bounds.maxX - bounds.minX || 1;
-    const altura = bounds.maxY - bounds.minY || 1;
-    return new Map(posicoes.map(([numero, x, y]) => [
-      numero,
-      {
-        x: bounds.minX + ((x - minX) / (maxX - minX || 1)) * largura,
-        y: bounds.maxY - ((y - minY) / (maxY - minY || 1)) * altura
+    const projected = new Map();
+    posicoes.forEach(([numero, x, y, posicao]) => {
+      const gps = window.PistaCircuitMap?.projectRawPoint(x, y);
+      if (gps) {
+        projected.set(numero, { lon: gps[0], lat: gps[1], speed: posicao?.speed ?? null });
       }
-    ]));
+    });
+    return projected;
   }
 
   function posicaoAtivaEmPista(posicao) {
@@ -1055,78 +1017,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return nasBoxes == null || !estaNasBoxes;
   }
 
-  function criarMarcadorPiloto(svgGroup, piloto) {
-    const ns = "http://www.w3.org/2000/svg";
-    const marcador = document.createElementNS(ns, "g");
-    const circulo = document.createElementNS(ns, "circle");
-    const sigla = document.createElementNS(ns, "text");
-    const titulo = document.createElementNS(ns, "title");
-    marcador.classList.add("driver-marker");
-    marcador.dataset.driverNumber = String(piloto.number);
-    circulo.setAttribute("r", "13");
-    sigla.setAttribute("y", "0");
-    titulo.textContent = piloto.name || piloto.code || String(piloto.number);
-    marcador.append(circulo, sigla, titulo);
-    svgGroup.appendChild(marcador);
-    return marcador;
-  }
-
-  function obterPontoTrajeto(fracao) {
-    if (!pontosCircuitoSvg.length) return null;
-    const progresso = ((fracao % 1) + 1) % 1 * pontosCircuitoSvg.length;
-    const indice = Math.floor(progresso);
-    const pontoAtual = pontosCircuitoSvg[indice];
-    const pontoSeguinte = pontosCircuitoSvg[(indice + 1) % pontosCircuitoSvg.length];
-    const interpolacao = progresso - indice;
-    return {
-      x: pontoAtual[0] + (pontoSeguinte[0] - pontoAtual[0]) * interpolacao,
-      y: pontoAtual[1] + (pontoSeguinte[1] - pontoAtual[1]) * interpolacao
-    };
-  }
-
   function renderizarMarcadoresRastreador() {
-    const svgGroup = document.querySelector("#svg-circuito #driver-markers");
-    if (!svgGroup) return;
     const selecionados = trackerSource === "live" || trackerSource === "replay" ? obterPilotosSelecionados() : [];
     const posicoesLive = selecionados.length ? projetarPosicoesWorker() : new Map();
-    const ativos = new Set(selecionados
-      .filter(piloto => posicoesLive.has(String(piloto.number)))
-      .map(piloto => String(piloto.number)));
-
-    [...svgGroup.children].forEach(marcador => {
-      if (!ativos.has(marcador.dataset.driverNumber)) marcador.remove();
-    });
-
-    selecionados.forEach(piloto => {
-      const numero = String(piloto.number);
-      const posicao = posicoesLive.get(numero);
-      let marcador = [...svgGroup.children].find(item => item.dataset.driverNumber === numero);
-      if (!posicao) {
-        marcador?.remove();
-        return;
-      }
-      if (!marcador) marcador = criarMarcadorPiloto(svgGroup, piloto);
-      marcador.setAttribute("transform", `translate(${posicao.x.toFixed(1)} ${posicao.y.toFixed(1)})`);
-      const emDestaque = numero === focusedTrackerDriver;
-      marcador.classList.toggle("is-focused", emDestaque);
-      marcador.querySelector("circle").setAttribute("r", emDestaque ? "18" : "13");
-      const cor = corSegura(piloto.teamColor);
-      if (marcador.dataset.color !== cor) {
-        marcador.querySelector("circle").setAttribute("fill", cor);
-        marcador.style.setProperty("--driver-color", cor);
-        marcador.dataset.color = cor;
-      }
-      const texto = piloto.code || numero;
-      if (marcador.dataset.code !== texto) {
-        marcador.querySelector("text").textContent = texto;
-        marcador.dataset.code = texto;
-      }
-      const titulo = `${piloto.name || piloto.code || numero} · ${piloto.team || "Equipa"}`;
-      if (marcador.dataset.title !== titulo) {
-        marcador.querySelector("title").textContent = titulo;
-        marcador.dataset.title = titulo;
-      }
-    });
+    window.PistaCircuitMap?.updateDrivers(selecionados, posicoesLive, focusedTrackerDriver);
     atualizarMarcadorSafetyCar();
   }
 
@@ -1344,18 +1238,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const copia = document.createElement("span");
       copia.className = "team-radio-copy";
+      const equipa = document.createElement("span");
+      equipa.className = "team-radio-team";
+      equipa.textContent = String(perfil.team || "EQUIPA").toUpperCase();
       const nome = document.createElement("span");
       nome.className = "team-radio-name";
       nome.textContent = `${perfil.code} · ${perfil.name}`;
       const meta = document.createElement("span");
       meta.className = "team-radio-meta";
-      meta.textContent = `${perfil.team} · ${formatarHoraRadio(item.time)}`;
-      copia.append(nome, meta);
+      meta.textContent = formatarHoraRadio(item.time);
+      copia.append(equipa, nome, meta);
 
       const onda = document.createElement("span");
       onda.className = "team-radio-wave";
       onda.setAttribute("aria-hidden", "true");
-      for (let i = 0; i < 10; i++) onda.appendChild(document.createElement("span"));
+      const alturas = [5, 9, 6, 14, 19, 10, 16, 22, 13, 8, 20, 15, 7, 21, 17, 11, 6, 14, 9, 5];
+      alturas.forEach(h => {
+        const barra = document.createElement("span");
+        barra.style.setProperty("--bar-h", `${h}px`);
+        onda.appendChild(barra);
+      });
 
       const botao = document.createElement("button");
       botao.type = "button";
@@ -1518,6 +1420,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function timestampEvento(evento) {
+    if (typeof evento?.t === "number" && Number.isFinite(evento.t)) return evento.t;
     const valor = evento?.date || evento?.date_start || evento?.Utc || evento?.utc || evento?.Time;
     const timestamp = Date.parse(valor || "");
     return Number.isFinite(timestamp) ? timestamp : null;
@@ -1563,7 +1466,8 @@ document.addEventListener("DOMContentLoaded", function () {
   function gerarAbasAnuais() {
     raceYearTabs.replaceChildren();
     const anoAtual = new Date().getFullYear();
-    const anos = Array.from({ length: Math.max(0, anoAtual - 2025) }, (_, index) => 2026 + index);
+    const anoMax = Math.max(2027, anoAtual);
+    const anos = Array.from({ length: Math.max(1, anoMax - 2025) }, (_, index) => 2026 + index);
     anos.forEach(ano => {
       const tab = document.createElement("button");
       tab.type = "button";
@@ -1581,12 +1485,22 @@ document.addEventListener("DOMContentLoaded", function () {
     let pedido = raceListRequests.get(ano);
     if (!pedido) {
       pedido = (async () => {
-        const resposta = await fetch(`${F1_RACES_URL}?year=${encodeURIComponent(ano)}`);
-        const payload = await resposta.json();
-        if (!resposta.ok || payload?.ok !== true) {
-          throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
+        let corridas = [];
+        try {
+          if (window.OpenF1Cache) {
+            corridas = await window.OpenF1Cache.getRacesByYear(ano);
+          } else {
+            throw new Error("OpenF1Cache indisponível.");
+          }
+        } catch (errOpenF1) {
+          console.warn(`OpenF1 direta falhou para ${ano}, a tentar Worker:`, errOpenF1);
+          const resposta = await fetch(`${F1_RACES_URL}?year=${encodeURIComponent(ano)}`);
+          const payload = await resposta.json();
+          if (!resposta.ok || payload?.ok !== true) {
+            throw new Error(payload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
+          }
+          corridas = Array.isArray(payload.races) ? payload.races : [];
         }
-        const corridas = Array.isArray(payload.races) ? payload.races : [];
         raceListCache.set(ano, corridas);
         return corridas;
       })();
@@ -1683,64 +1597,106 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  async function carregarMapaReplay(sessionInfo, locations, generation = locationGeneration) {
+  async function carregarMapaReplay(sessionInfo, bundleOrLocations, generation = locationGeneration) {
     if (generation !== locationGeneration) return;
-    const circuito = obterCircuitoPorNome(sessionInfo);
-    const mapaId = circuito && MAPA_CIRCUITOS[circuito.circuitId];
+    configurarControlosMapa();
+
+    const circuitConfig = window.resolveCircuitConfig?.(sessionInfo) || null;
+    const circuitoFallback = obterCircuitoPorNome(sessionInfo);
+    const mapaId = circuitConfig?.bacingerId || (circuitoFallback && MAPA_CIRCUITOS[circuitoFallback.circuitId]);
+    const turnos = circuitConfig?.turns ?? (circuitoFallback ? INFO_CIRCUITOS[circuitoFallback.circuitId]?.curvas : null);
+    infoCurvas.textContent = turnos ? `${turnos} curvas` : "-- curvas";
+
+    let bacingerCoords = null;
     if (mapaId) {
       try {
         const geojson = await obterGeojsonCircuito(mapaId);
         if (generation !== locationGeneration) return;
         const feature = geojson.features?.at(0);
-        if (feature?.geometry?.coordinates?.length) {
-          desenharSvgCircuito(feature.geometry.coordinates, INFO_CIRCUITOS[circuito.circuitId]?.curvas, null);
-          return;
+        const rawGeom = feature?.geometry;
+        const coords = rawGeom?.type === "MultiLineString"
+          ? rawGeom.coordinates?.flat()
+          : rawGeom?.coordinates;
+        if (coords?.length) {
+          bacingerCoords = coords;
+          if (!turnos && feature.properties?.turns) {
+            infoCurvas.textContent = `${feature.properties.turns} curvas`;
+          }
         }
       } catch (erro) {
-        console.warn("Não foi possível carregar o mapa estático do circuito.", erro);
+        console.warn("Não foi possível carregar o GeoJSON auxiliar do circuito.", erro);
       }
     }
 
-    const agrupadas = new Map();
-    (Array.isArray(locations) ? locations : []).forEach(ponto => {
-      const numero = String(ponto.driver_number || "");
-      if (!numero || !Number.isFinite(Number(ponto.x)) || !Number.isFinite(Number(ponto.y))) return;
-      if (!agrupadas.has(numero)) agrupadas.set(numero, []);
-      agrupadas.get(numero).push(ponto);
-    });
-    const maiorGrupo = [...agrupadas.values()].sort((a, b) => b.length - a.length)[0] || [];
-    maiorGrupo.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-    const inicio = Date.parse(sessionInfo.date_start || "");
-    const amostra = maiorGrupo.filter(ponto => {
-      const hora = Date.parse(ponto.date);
-      return Number.isFinite(hora) && (!Number.isFinite(inicio) || hora <= inicio + 150000);
-    });
-    const pontos = (amostra.length >= 20 ? amostra : maiorGrupo).filter((_, index, lista) =>
-      index % Math.max(1, Math.ceil(lista.length / 900)) === 0
-    ).map(ponto => [Number(ponto.x), Number(ponto.y)]);
     if (generation !== locationGeneration) return;
-    if (pontos.length >= 15) desenharSvgCircuito(pontos, null, null);
-    else {
-      pontosCircuitoSvg = [];
-      mapaPista.innerHTML = `<span style="color: var(--muted);">Não existem coordenadas suficientes para desenhar este circuito.</span>`;
+    window.PistaCircuitMap?.loadCircuit(sessionInfo, { circuitConfig, bacingerCoords });
+
+    const bundle = bundleOrLocations && !Array.isArray(bundleOrLocations) ? bundleOrLocations : null;
+    let trackTelemetry = bundle?.trackTelemetry || null;
+    if (!trackTelemetry && Array.isArray(bundleOrLocations) && bundleOrLocations.length) {
+      const compactAll = window.OpenF1Cache?.compactLocationRecords(bundleOrLocations) || [];
+      const porPiloto = new Map();
+      compactAll.forEach(p => {
+        if (!porPiloto.has(p.d)) porPiloto.set(p.d, []);
+        porPiloto.get(p.d).push(p);
+      });
+      const melhorPiloto = [...porPiloto.values()].sort((a, b) => b.length - a.length)[0] || [];
+      melhorPiloto.sort((a, b) => a.t - b.t);
+      const t0 = melhorPiloto[0]?.t || 0;
+      const umaVolta = melhorPiloto.filter(p => p.t <= t0 + 130000);
+      trackTelemetry = {
+        locations: umaVolta.length >= 15 ? umaVolta : melhorPiloto,
+        carData: []
+      };
     }
+    if (!trackTelemetry) {
+      trackTelemetry = { locations: [], carData: [] };
+    }
+
+    window.PistaCircuitMap?.setTrackTelemetry({
+      sessionInfo,
+      trackTelemetry,
+      laps: bundle?.laps || replayData?.openF1?.laps || [],
+      drivers: bundle?.drivers || replayData?.openF1?.drivers || [],
+      bacingerCoords
+    });
+    atualizarVisualizacaoTraçado();
   }
 
   function indexarLocalizacoes(registos) {
     const porPiloto = new Map();
     const vistos = new Set();
     (Array.isArray(registos) ? registos : []).forEach(ponto => {
-      const numero = String(ponto.driver_number || "");
-      const timestamp = timestampEvento(ponto);
-      if (!numero || timestamp == null || !Number.isFinite(Number(ponto.x)) || !Number.isFinite(Number(ponto.y))) return;
+      const numero = String(ponto.driver_number ?? ponto.d ?? "");
+      const timestamp = typeof ponto.t === "number" ? ponto.t : timestampEvento(ponto);
       const x = Number(ponto.x);
       const y = Number(ponto.y);
+      if (!numero || timestamp == null || !Number.isFinite(x) || !Number.isFinite(y)) return;
       if (x === 0 && y === 0) return;
       const chave = `${numero}|${timestamp}`;
       if (vistos.has(chave)) return;
       vistos.add(chave);
       if (!porPiloto.has(numero)) porPiloto.set(numero, []);
       porPiloto.get(numero).push({ timestamp, x, y });
+    });
+    porPiloto.forEach(pontos => pontos.sort((a, b) => a.timestamp - b.timestamp));
+    return porPiloto;
+  }
+
+  function indexarCarData(registos) {
+    const porPiloto = new Map();
+    const vistos = new Set();
+    (Array.isArray(registos) ? registos : []).forEach(amostra => {
+      const numero = String(amostra.driver_number ?? amostra.d ?? "");
+      const timestamp = typeof amostra.t === "number" ? amostra.t : timestampEvento(amostra);
+      const speed = Number(amostra.speed ?? amostra.s);
+      const drs = Number(amostra.drs ?? 0);
+      if (!numero || timestamp == null || !Number.isFinite(speed)) return;
+      const chave = `${numero}|${timestamp}`;
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
+      if (!porPiloto.has(numero)) porPiloto.set(numero, []);
+      porPiloto.get(numero).push({ timestamp, speed, drs });
     });
     porPiloto.forEach(pontos => pontos.sort((a, b) => a.timestamp - b.timestamp));
     return porPiloto;
@@ -1767,13 +1723,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const voltaInicio = volta ? Date.parse(volta.date_start) : NaN;
     const voltaFim = voltaInicio + Number(volta?.lap_duration) * 1000;
     let amostra = volta
-      ? validos.filter(ponto => String(ponto.driver_number) === String(volta.driver_number)
-        && Date.parse(ponto.date) >= voltaInicio && Date.parse(ponto.date) <= voltaFim)
+      ? validos.filter(ponto => {
+        const ts = timestampEvento(ponto);
+        return String(ponto.driver_number ?? ponto.d) === String(volta.driver_number)
+          && ts != null && ts >= voltaInicio && ts <= voltaFim;
+      })
       : [];
     if (amostra.length < 20) {
       const pontosPorPiloto = new Map();
       validos.forEach(ponto => {
-        const numero = String(ponto.driver_number);
+        const numero = String(ponto.driver_number ?? ponto.d ?? "");
+        if (!numero) return;
         if (!pontosPorPiloto.has(numero)) pontosPorPiloto.set(numero, []);
         pontosPorPiloto.get(numero).push(ponto);
       });
@@ -1844,64 +1804,50 @@ document.addEventListener("DOMContentLoaded", function () {
     locationRequestController = controller;
     locationRequestKey = requestKey;
     const pedido = (async () => {
-      let inicioDados = locationWindowShort.has(indice)
+      const inicioDados = locationWindowShort.has(indice)
         ? Math.max(replayStartMs, replayTimeMs - 15000)
         : inicio;
-      let fimDados = locationWindowShort.has(indice)
+      const fimDados = locationWindowShort.has(indice)
         ? Math.min(replayEndMs, replayTimeMs + 30000)
         : fim;
       try {
-        const pedir = async (inicioPedido, fimPedido) => {
-          const query = `session_key=${encodeURIComponent(sessionKey)}&date>=${new Date(inicioPedido).toISOString()}&date<=${new Date(fimPedido).toISOString()}`;
-          const url = `${OPENF1_WORKER_BASE}/location?${query}`;
-          console.log("Pedido de posições OpenF1:", url);
-          return { resposta: await pedirLocalizacaoOpenF1(url, controller.signal), url };
-        };
-        let resultado = await pedir(inicioDados, fimDados);
-        if (resultado.resposta.status === 422 && !locationWindowShort.has(indice)) {
-          locationWindowShort.add(indice);
-          inicioDados = Math.max(replayStartMs, replayTimeMs - 15000);
-          fimDados = Math.min(replayEndMs, replayTimeMs + 30000);
-          resultado = await pedir(inicioDados, fimDados);
-        }
-        let dados;
-        if (resultado.resposta.status === 404) {
-          dados = [];
+        let locData = [];
+        let carData = [];
+        if (window.OpenF1Cache) {
+          const win = await window.OpenF1Cache.getWindowTelemetry(
+            sessionKey,
+            indice,
+            inicioDados,
+            fimDados,
+            replayData?.sessionInfo,
+            { signal: controller.signal }
+          );
+          locData = Array.isArray(win?.location) ? win.location : [];
+          carData = Array.isArray(win?.car_data) ? win.car_data : [];
         } else {
-          if (!resultado.resposta.ok) {
-            throw new Error(`Worker respondeu com HTTP ${resultado.resposta.status}.`);
-          }
-          dados = await resultado.resposta.json();
+          const query = `session_key=${encodeURIComponent(sessionKey)}&date>=${new Date(inicioDados).toISOString()}&date<=${new Date(fimDados).toISOString()}`;
+          const url = `${OPENF1_WORKER_BASE}/location?${query}`;
+          const resp = await pedirLocalizacaoOpenF1(url, controller.signal);
+          locData = resp.status === 404 ? [] : await resp.json();
         }
-        if (!Array.isArray(dados)) throw new Error("OpenF1 devolveu coordenadas inválidas.");
-        console.log(`${dados.length} pontos /location recebidos:`, resultado.url);
         if (generation !== locationGeneration || sessionKey !== selectedRaceKey) return null;
 
-        const pontosExistentes = locationWindows.get(indice) || [];
-        const pontosCombinados = new Map(pontosExistentes.map(ponto =>
-          [`${ponto.driver_number}|${timestampEvento(ponto)}`, ponto]
-        ));
-        dados.forEach(ponto => {
-          pontosCombinados.set(`${ponto.driver_number}|${timestampEvento(ponto)}`, ponto);
-        });
-        locationWindows.set(indice, [...pontosCombinados.values()]);
+        locationWindows.set(indice, locData);
+        carDataWindows.set(indice, carData);
         locationWindowCoverage.set(indice, { inicio: inicioDados, fim: fimDados });
         replayData.locationIndex = indexarLocalizacoes([...locationWindows.values()].flat());
-        if (!locationBoundsGps) {
-          locationBoundsGps = boundsDaAmostraLocalizacao(
-            dados,
-            inicioDados,
-            fimDados
-          );
-          if (locationBoundsGps && !document.getElementById("svg-circuito")) {
-            await carregarMapaReplay(replayData.sessionInfo, dados, generation);
+        replayData.carDataIndex = indexarCarData([...carDataWindows.values()].flat());
+        if (!locationBoundsGps && locData.length >= 15) {
+          locationBoundsGps = boundsDaAmostraLocalizacao(locData, inicioDados, fimDados);
+          if (!replayData.trackBundle?.trackTelemetry?.locations?.length) {
+            await carregarMapaReplay(replayData.sessionInfo, locData, generation);
           }
         }
-        return dados;
+        return locData;
       } catch (erro) {
-        if (controller.signal.aborted) return null;
+        if (controller.signal.aborted || erro?.name === "AbortError") return null;
         if (generation === locationGeneration) locationWindowFailures.set(indice, Date.now());
-        console.error(`Não foi possível carregar a janela de localização ${indice + 1}.`, erro);
+        console.error(`Não foi possível carregar a janela de telemetria ${indice + 1}.`, erro);
         return null;
       } finally {
         if (locationRequestController === controller) {
@@ -1949,13 +1895,32 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function posicoesReplay(timestamp) {
-    const boundsSvg = obterBoundsRota();
     const localizacoes = replayData?.locationIndex;
-    const source = locationBoundsGps;
-    if (!boundsSvg || !source || !localizacoes?.size) return {};
-    const width = boundsSvg.maxX - boundsSvg.minX || 1;
-    const height = boundsSvg.maxY - boundsSvg.minY || 1;
+    const carData = replayData?.carDataIndex;
+    if (!localizacoes?.size || !window.PistaCircuitMap) return {};
     const result = {};
+
+    const interpolarVelocidade = numero => {
+      const amostras = carData?.get(numero);
+      if (!amostras?.length) return null;
+      let lo = 0;
+      let hi = amostras.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (amostras[mid].timestamp <= timestamp) lo = mid + 1;
+        else hi = mid;
+      }
+      const prev = amostras[lo - 1];
+      const next = amostras[lo];
+      if (!prev || timestamp - prev.timestamp > MAX_LOCATION_GAP_MS) return null;
+      let speed = prev.speed;
+      if (next && next.timestamp > prev.timestamp && next.timestamp - prev.timestamp <= MAX_LOCATION_GAP_MS) {
+        const frac = Math.max(0, Math.min(1, (timestamp - prev.timestamp) / (next.timestamp - prev.timestamp)));
+        speed += (next.speed - prev.speed) * frac;
+      }
+      return Math.round(speed);
+    };
+
     localizacoes.forEach((pontos, numero) => {
       let inicio = 0;
       let fim = pontos.length;
@@ -1979,9 +1944,14 @@ document.addEventListener("DOMContentLoaded", function () {
         x += (seguinte.x - anterior.x) * fracao;
         y += (seguinte.y - anterior.y) * fracao;
       }
+      const gps = window.PistaCircuitMap.projectRawPoint(x, y);
+      if (!gps) return;
       result[numero] = {
-        X: boundsSvg.minX + ((x - source.minX) / (source.maxX - source.minX)) * width,
-        Y: boundsSvg.maxY - ((y - source.minY) / (source.maxY - source.minY)) * height,
+        X: gps[0],
+        Y: gps[1],
+        lon: gps[0],
+        lat: gps[1],
+        speed: interpolarVelocidade(numero),
         isOnTrack: true
       };
     });
@@ -2069,6 +2039,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (previousRaceKey && replayData) {
       locationRaceCache.set(previousRaceKey, {
         windows: new Map(locationWindows),
+        carWindows: new Map(carDataWindows),
         coverage: new Map(locationWindowCoverage),
         shortWindows: new Set(locationWindowShort),
         bounds: locationBoundsGps
@@ -2078,10 +2049,11 @@ document.addEventListener("DOMContentLoaded", function () {
     locationRequestTimer = null;
     locationRequestTargetKey = "";
     locationRequestController?.abort();
-    selectedRaceKey = String(sessionKey);
+    selectedRaceKey = String(sessionKey || "");
     const generation = ++locationGeneration;
     const cachedLocation = locationRaceCache.get(selectedRaceKey);
     locationWindows = cachedLocation ? new Map(cachedLocation.windows) : new Map();
+    carDataWindows = cachedLocation ? new Map(cachedLocation.carWindows) : new Map();
     locationWindowCoverage = cachedLocation ? new Map(cachedLocation.coverage) : new Map();
     locationWindowShort = cachedLocation ? new Set(cachedLocation.shortWindows) : new Set();
     locationWindowFailures = new Map();
@@ -2099,38 +2071,167 @@ document.addEventListener("DOMContentLoaded", function () {
     nomeSessao.textContent = "A carregar dados históricos OpenF1...";
     atualizarEstadoLiveTiming("unavailable", "A carregar dados históricos da corrida selecionada.");
     try {
-      const cacheKey = selectedRaceKey || "__latest__";
-      let payload = replayRaceCache.get(cacheKey);
-      if (!payload) {
-        let pedido = replayRaceRequests.get(cacheKey);
-        if (!pedido) {
-          const requestRaceKey = selectedRaceKey;
-          pedido = (async () => {
-            const url = requestRaceKey
-              ? `${F1_LIVE_URL}?session_key=${encodeURIComponent(requestRaceKey)}`
-              : F1_LIVE_URL;
-            const resposta = await fetch(url);
-            const respostaPayload = await resposta.json();
-            if (!resposta.ok || respostaPayload?.ok !== true || respostaPayload.source !== "openf1-replay") {
-              throw new Error(respostaPayload?.error || `Worker respondeu com HTTP ${resposta.status}.`);
-            }
-            const resolvedKey = String(respostaPayload.sessionInfo?.sessionKey || requestRaceKey || "");
-            if (resolvedKey) replayRaceCache.set(resolvedKey, respostaPayload);
-            replayRaceCache.set(cacheKey, respostaPayload);
-            return respostaPayload;
-          })();
-          replayRaceRequests.set(cacheKey, pedido);
-        }
-        try {
-          payload = await pedido;
-        } finally {
-          if (replayRaceRequests.get(cacheKey) === pedido) replayRaceRequests.delete(cacheKey);
+      let targetKey = selectedRaceKey;
+      let sessionHint = null;
+
+      for (const lista of raceListCache.values()) {
+        const match = lista.find(r => String(r.session_key) === targetKey);
+        if (match) {
+          sessionHint = match;
+          break;
         }
       }
+
+      if (!targetKey) {
+        const anoAtual = new Date().getFullYear();
+        for (const ano of [anoAtual, 2026]) {
+          try {
+            const lista = await obterCorridasAno(ano);
+            if (lista.length) {
+              sessionHint = lista[lista.length - 1];
+              targetKey = String(sessionHint.session_key);
+              break;
+            }
+          } catch {
+            // tenta próximo ano
+          }
+        }
+      }
+
+      const cacheKey = targetKey || "__latest__";
+      let payload = replayRaceCache.get(cacheKey);
+      let trackBundle = null;
+
+      if (window.OpenF1Cache && targetKey) {
+        const bundleRes = await window.OpenF1Cache.getSessionBundle(targetKey, sessionHint);
+        trackBundle = bundleRes?.bundle || null;
+      }
+
+      if (!payload) {
+        if (trackBundle?.replayExtras && window.OpenF1Cache?.isSessionFinished(trackBundle.sessionInfo)) {
+          const sInfo = trackBundle.sessionInfo;
+          payload = {
+            ok: true,
+            source: "openf1-replay",
+            sessionInfo: {
+              ...sInfo,
+              sessionKey: String(sInfo.session_key || targetKey),
+              name: sInfo.meeting_name || sInfo.name || sInfo.session_name || "Corrida",
+              dateStart: sInfo.date_start || sInfo.dateStart,
+              dateEnd: sInfo.date_end || sInfo.dateEnd,
+              circuitShortName: sInfo.circuit_short_name || sInfo.circuitShortName || "",
+              countryName: sInfo.country_name || sInfo.countryName || "",
+              location: sInfo.location || ""
+            },
+            openF1: {
+              ...trackBundle.replayExtras,
+              drivers: trackBundle.drivers,
+              laps: trackBundle.laps,
+              sessionKey: String(targetKey)
+            }
+          };
+          replayRaceCache.set(cacheKey, payload);
+        } else {
+          let pedido = replayRaceRequests.get(cacheKey);
+          if (!pedido) {
+            const requestRaceKey = targetKey;
+            pedido = (async () => {
+              let respostaPayload = null;
+              try {
+                const url = requestRaceKey
+                  ? `${F1_LIVE_URL}?session_key=${encodeURIComponent(requestRaceKey)}`
+                  : F1_LIVE_URL;
+                const resposta = await fetch(url);
+                const json = await resposta.json();
+                if (resposta.ok && json?.ok === true && json.source === "openf1-replay") {
+                  respostaPayload = json;
+                }
+              } catch (workerErr) {
+                console.warn("Worker /f1-live falhou, a usar OpenF1 direta:", workerErr);
+              }
+
+              if (!respostaPayload && window.OpenF1Cache && requestRaceKey) {
+                const fallbackOpenF1 = await window.OpenF1Cache.fetchReplayFallbackFromOpenF1(requestRaceKey);
+                const sInfo = trackBundle?.sessionInfo || sessionHint || { session_key: requestRaceKey };
+                respostaPayload = {
+                  ok: true,
+                  source: "openf1-replay",
+                  sessionInfo: {
+                    ...sInfo,
+                    sessionKey: String(sInfo.session_key || requestRaceKey),
+                    name: sInfo.meeting_name || sInfo.name || sInfo.session_name || "Corrida",
+                    dateStart: sInfo.date_start || sInfo.dateStart,
+                    dateEnd: sInfo.date_end || sInfo.dateEnd,
+                    circuitShortName: sInfo.circuit_short_name || sInfo.circuitShortName || "",
+                    countryName: sInfo.country_name || sInfo.countryName || "",
+                    location: sInfo.location || ""
+                  },
+                  openF1: { ...fallbackOpenF1, sessionKey: String(requestRaceKey) }
+                };
+              }
+
+              if (!respostaPayload) {
+                throw new Error("Não foi possível obter os dados da corrida OpenF1.");
+              }
+              const resolvedKey = String(respostaPayload.sessionInfo?.sessionKey || requestRaceKey || "");
+              if (resolvedKey) replayRaceCache.set(resolvedKey, respostaPayload);
+              replayRaceCache.set(cacheKey, respostaPayload);
+              return respostaPayload;
+            })();
+            replayRaceRequests.set(cacheKey, pedido);
+          }
+          try {
+            payload = await pedido;
+          } finally {
+            if (replayRaceRequests.get(cacheKey) === pedido) replayRaceRequests.delete(cacheKey);
+          }
+        }
+      }
+
       if (generation !== locationGeneration) return;
+      const mergedSessionInfo = {
+        ...(sessionHint || {}),
+        ...(trackBundle?.sessionInfo || {}),
+        ...(payload.sessionInfo || {})
+      };
+      if (!trackBundle && window.OpenF1Cache && mergedSessionInfo.sessionKey) {
+        const bundleRes = await window.OpenF1Cache.getSessionBundle(mergedSessionInfo.sessionKey, mergedSessionInfo);
+        trackBundle = bundleRes?.bundle || null;
+      }
+      if (trackBundle && payload.openF1 && window.OpenF1Cache?.isSessionFinished(mergedSessionInfo) && !trackBundle.replayExtras) {
+        window.OpenF1Cache.saveSessionReplayExtras(mergedSessionInfo.sessionKey, mergedSessionInfo, {
+          positions: payload.openF1.positions || [],
+          stints: payload.openF1.stints || [],
+          messages: payload.openF1.messages || [],
+          weather: payload.openF1.weather || [],
+          radio: payload.openF1.radio || [],
+          unavailableFeeds: payload.openF1.unavailableFeeds || []
+        });
+      }
+
+      payload.sessionInfo = mergedSessionInfo;
+      if (trackBundle?.drivers?.length && (!payload.openF1?.drivers?.length)) {
+        payload.openF1.drivers = trackBundle.drivers;
+      }
+      if (trackBundle?.laps?.length && (!payload.openF1?.laps?.length)) {
+        payload.openF1.laps = trackBundle.laps;
+      }
+      payload.trackBundle = trackBundle;
       replayData = payload;
+
       const info = payload.sessionInfo;
       const openF1 = payload.openF1 || {};
+      selectedRaceKey = String(info.sessionKey || info.session_key || targetKey);
+
+      if (window.OpenF1Cache && !locationWindows.size) {
+        const cachedWinList = await window.OpenF1Cache.loadCachedWindowsForSession(selectedRaceKey);
+        cachedWinList.forEach(w => {
+          locationWindows.set(w.windowIndex, w.location || []);
+          carDataWindows.set(w.windowIndex, w.car_data || []);
+          locationWindowCoverage.set(w.windowIndex, { inicio: w.inicio, fim: w.fim });
+        });
+      }
+
       replayData.indexes = {
         positions: ordenarEventos(openF1.positions),
         stints: ordenarEventos(openF1.stints),
@@ -2140,6 +2241,8 @@ document.addEventListener("DOMContentLoaded", function () {
         radio: ordenarEventos(openF1.radio)
       };
       replayData.locationIndex = indexarLocalizacoes([...locationWindows.values()].flat());
+      replayData.carDataIndex = indexarCarData([...carDataWindows.values()].flat());
+
       replayStartMs = Date.parse(info.dateStart || info.date_start || "");
       replayEndMs = Date.parse(info.dateEnd || info.date_end || "");
       const latestEvent = Math.max(...Object.values(replayData.indexes)
@@ -2150,7 +2253,6 @@ document.addEventListener("DOMContentLoaded", function () {
         throw new Error("A corrida não contém uma duração de replay válida.");
       }
       replayTimeMs = replayStartMs;
-      selectedRaceKey = String(info.sessionKey);
       const venue = [info.circuitShortName, info.countryName].filter(Boolean).join(" · ");
       nomeGP.textContent = info.name || info.meeting_name || "Grande Prémio";
       nomeCircuito.textContent = info.circuitShortName || "—";
@@ -2159,7 +2261,7 @@ document.addEventListener("DOMContentLoaded", function () {
       badgeEstado.textContent = "REPLAY HISTÓRICO";
       badgeEstado.classList.remove("em-direto");
       sessaoEmDireto = false;
-      await carregarMapaReplay(info, [], generation);
+      await carregarMapaReplay(info, trackBundle || [], generation);
       if (generation !== locationGeneration) return;
       trackerMode = "all";
       replaySeek.disabled = false;
@@ -2389,327 +2491,172 @@ document.addEventListener("DOMContentLoaded", function () {
     };
   }
 
-  function calcularDivisoesPorDistancia(pontos) {
-    const acum = [0];
-    for (let i = 1; i < pontos.length; i++) {
-      const d = Math.hypot(pontos[i][0] - pontos[i - 1][0], pontos[i][1] - pontos[i - 1][1]);
-      acum.push(acum[i - 1] + d);
+  function sincronizarSlidersCalibracao(fineTuning) {
+    if (!fineTuning) return;
+    if (calibOffsetLat) {
+      calibOffsetLat.value = String(fineTuning.offsetLat ?? 0);
+      if (calibLatVal) calibLatVal.textContent = Number(fineTuning.offsetLat ?? 0).toFixed(4);
     }
-    const total = acum.at(-1) || 1;
-    const idx1 = Math.max(1, acum.findIndex(d => d >= total / 3));
-    const idx2 = Math.max(idx1 + 1, acum.findIndex(d => d >= (2 * total) / 3));
-    return [
-      Math.min(idx1, pontos.length - 3),
-      Math.min(idx2, pontos.length - 2)
-    ];
+    if (calibOffsetLon) {
+      calibOffsetLon.value = String(fineTuning.offsetLon ?? 0);
+      if (calibLonVal) calibLonVal.textContent = Number(fineTuning.offsetLon ?? 0).toFixed(4);
+    }
+    if (calibRotation) {
+      calibRotation.value = String(fineTuning.rotation ?? 0);
+      if (calibRotVal) calibRotVal.textContent = `${Math.round(fineTuning.rotation ?? 0)}°`;
+    }
+    if (calibScale) {
+      calibScale.value = String(fineTuning.scale ?? 1);
+      if (calibScaleVal) calibScaleVal.textContent = `${Number(fineTuning.scale ?? 1).toFixed(2)}x`;
+    }
   }
 
-  function reamostrarCircuito(pontos, passoAlvo) {
-    const fechados = [...pontos, pontos[0]];
-    const resultado = [fechados[0]];
-    let acumulado = 0;
-
-    for (let i = 1; i < fechados.length; i++) {
-      let [x0, y0] = fechados[i - 1];
-      const [x1, y1] = fechados[i];
-      let seg = Math.hypot(x1 - x0, y1 - y0);
-      while (acumulado + seg >= passoAlvo && seg > 0) {
-        const falta = passoAlvo - acumulado;
-        const t = falta / seg;
-        const nx = x0 + (x1 - x0) * t;
-        const ny = y0 + (y1 - y0) * t;
-        resultado.push([nx, ny]);
-        x0 = nx;
-        y0 = ny;
-        seg -= falta;
-        acumulado = 0;
-      }
-      acumulado += seg;
+  function atualizarIndicadorCache({ state, detail }) {
+    if (!mapCacheStatus || !mapCacheStatusText) return;
+    mapCacheStatus.dataset.state = state || "ready";
+    if (state === "cached") {
+      mapCacheStatusText.textContent = "TRACK DATA · CACHED";
+    } else if (state === "fetching") {
+      mapCacheStatusText.textContent = "FETCHING API...";
+    } else if (state === "error") {
+      mapCacheStatusText.textContent = "TRACK DATA · OFFLINE";
+    } else {
+      mapCacheStatusText.textContent = detail ? `TRACK DATA · ${detail}` : "TRACK DATA";
     }
-    return resultado;
   }
 
-  function detetarCurvas(pontos, largura, altura) {
-    if (!Array.isArray(pontos) || pontos.length < 15) return [];
+  function configurarControlosMapa() {
+    if (mapControlsConfigured) return;
+    mapControlsConfigured = true;
 
-    let compTotal = 0;
-    for (let i = 1; i < pontos.length; i++) {
-      compTotal += Math.hypot(pontos[i][0] - pontos[i - 1][0], pontos[i][1] - pontos[i - 1][1]);
-    }
-    const passo = Math.min(Math.max(compTotal / 150, 6), 12);
-    const amostra = reamostrarCircuito(pontos, passo);
-    const n = amostra.length;
-    if (n < 12) return [];
+    window.OpenF1Cache?.setStatusListener(atualizarIndicadorCache);
 
-    // Suavização leve para reduzir ruído de telemetria GPS
-    const suaves = amostra.map((_, i) => {
-      const pAnt = amostra[(i - 1 + n) % n];
-      const pCur = amostra[i];
-      const pSeg = amostra[(i + 1) % n];
-      return [
-        pAnt[0] * 0.25 + pCur[0] * 0.5 + pSeg[0] * 0.25,
-        pAnt[1] * 0.25 + pCur[1] * 0.5 + pSeg[1] * 0.25
-      ];
+    window.PistaCircuitMap?.init({
+      container: mapaPista,
+      onDriverFocus: numero => destacarPiloto(numero),
+      onStateChange: state => sincronizarSlidersCalibracao(state?.fineTuning)
     });
 
-    const k = 2;
-    const angulos = suaves.map((_, i) => {
-      const pAnt = suaves[(i - k + n) % n];
-      const pCur = suaves[i];
-      const pSeg = suaves[(i + k) % n];
-      const v1x = pCur[0] - pAnt[0];
-      const v1y = pCur[1] - pAnt[1];
-      const v2x = pSeg[0] - pCur[0];
-      const v2y = pSeg[1] - pCur[1];
-      const dot = v1x * v2x + v1y * v2y;
-      const cross = v1x * v2y - v1y * v2x;
-      return Math.atan2(cross, dot) * (180 / Math.PI);
+    document.getElementById("zoom-in")?.addEventListener("click", () => {
+      window.PistaCircuitMap?.zoomIn();
+    });
+    document.getElementById("zoom-out")?.addEventListener("click", () => {
+      window.PistaCircuitMap?.zoomOut();
+    });
+    document.getElementById("zoom-reset")?.addEventListener("click", () => {
+      window.PistaCircuitMap?.resetCamera();
     });
 
-    const picos = [];
-    for (let i = 0; i < n; i++) {
-      const mag = Math.abs(angulos[i]);
-      if (mag < 20) continue;
-
-      let ehMaximo = true;
-      for (let off = -k; off <= k; off++) {
-        if (off === 0) continue;
-        if (Math.abs(angulos[(i + off + n) % n]) > mag) {
-          ehMaximo = false;
-          break;
-        }
-      }
-      if (!ehMaximo) continue;
-
-      const dir = Math.sign(angulos[i]);
-      const p = suaves[i];
-      const anterior = picos.at(-1);
-      if (anterior) {
-        const dist = Math.hypot(p[0] - anterior.x, p[1] - anterior.y);
-        const distMin = anterior.dir === dir ? 30 : 18;
-        if (dist < distMin) {
-          if (mag > anterior.mag) {
-            picos[picos.length - 1] = { idx: i, x: p[0], y: p[1], mag, dir };
-          }
-          continue;
-        }
-      }
-      picos.push({ idx: i, x: p[0], y: p[1], mag, dir });
+    if (toggleTelemetryCardsBtn && window.PistaCircuitMap) {
+      toggleTelemetryCardsBtn.setAttribute("aria-pressed", String(Boolean(window.PistaCircuitMap.getState().showTelemetryCards)));
     }
 
-    // Verifica proximidade entre a última e a primeira curva (fecho da volta)
-    if (picos.length > 1) {
-      const primeira = picos[0];
-      const ultima = picos.at(-1);
-      const distFecho = Math.hypot(primeira.x - ultima.x, primeira.y - ultima.y);
-      const distMin = primeira.dir === ultima.dir ? 30 : 18;
-      if (distFecho < distMin) {
-        if (ultima.mag > primeira.mag) picos[0] = ultima;
-        picos.pop();
-      }
-    }
-
-    // Posiciona o marcador ligeiramente para o exterior da curva
-    return picos.map((pico, num) => {
-      const pAnt = suaves[(pico.idx - k + n) % n];
-      const pSeg = suaves[(pico.idx + k) % n];
-      const v1x = pico.x - pAnt[0];
-      const v1y = pico.y - pAnt[1];
-      const v2x = pSeg[0] - pico.x;
-      const v2y = pSeg[1] - pico.y;
-      const l1 = Math.hypot(v1x, v1y) || 1;
-      const l2 = Math.hypot(v2x, v2y) || 1;
-      // Vetor para fora do vértice (oposto à curvatura interior)
-      let ox = (v1x / l1) - (v2x / l2);
-      let oy = (v1y / l1) - (v2y / l2);
-      const ol = Math.hypot(ox, oy);
-      if (ol > 0.001) {
-        ox /= ol;
-        oy /= ol;
-      } else {
-        ox = 0;
-        oy = -1;
-      }
-      const lx = Math.min(Math.max(pico.x + ox * 19, 20), largura - 20);
-      const ly = Math.min(Math.max(pico.y + oy * 19, 20), altura - 20);
-      return { numero: num + 1, x: lx, y: ly };
+    toggleTelemetryCardsBtn?.addEventListener("click", () => {
+      const visivel = window.PistaCircuitMap?.toggleTelemetryCards();
+      toggleTelemetryCardsBtn.setAttribute("aria-pressed", String(Boolean(visivel)));
     });
-  }
 
-  function construirPath(pontos, fechar = false) {
-    if (!pontos.length) return "";
-    const cmds = pontos.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
-    return fechar ? `${cmds} Z` : cmds;
-  }
+    toggle3DViewBtn?.addEventListener("click", () => {
+      const ativo = window.PistaCircuitMap?.toggle3DView();
+      toggle3DViewBtn.setAttribute("aria-pressed", String(Boolean(ativo)));
+    });
 
-  function aplicarTransformMapa(animar = false) {
-    const svgEl = document.getElementById("svg-circuito");
-    if (!svgEl) return;
-    svgEl.style.transition = animar ? "transform 0.18s ease" : "none";
-    svgEl.style.transform = `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${zoomAtual.toFixed(3)})`;
-  }
+    toggleColorModeBtn?.addEventListener("click", () => {
+      const modo = window.PistaCircuitMap?.toggleColorMode();
+      const emSetores = modo === "sectors";
+      toggleColorModeBtn.setAttribute("aria-pressed", String(emSetores));
+    });
 
-  function configurarPanZoom() {
-    document.getElementById("zoom-in").onclick = () => {
-      zoomAtual = Math.min(zoomAtual + 0.3, 5);
-      aplicarTransformMapa(true);
-    };
-    document.getElementById("zoom-out").onclick = () => {
-      zoomAtual = Math.max(zoomAtual - 0.3, 0.7);
-      aplicarTransformMapa(true);
-    };
-    document.getElementById("zoom-reset").onclick = () => {
-      zoomAtual = 1;
-      panX = 0;
-      panY = 0;
-      aplicarTransformMapa(true);
+    mapCalibrateToggle?.addEventListener("click", () => {
+      if (!mapCalibratePanel) return;
+      const abrir = mapCalibratePanel.hidden;
+      mapCalibratePanel.hidden = !abrir;
+      mapCalibrateToggle.setAttribute("aria-expanded", String(abrir));
+      if (abrir) {
+        sincronizarSlidersCalibracao(window.PistaCircuitMap?.getState()?.fineTuning);
+      }
+    });
+
+    const aplicarAjuste = () => {
+      const updated = window.PistaCircuitMap?.setFineTuning({
+        offsetLat: Number(calibOffsetLat?.value || 0),
+        offsetLon: Number(calibOffsetLon?.value || 0),
+        rotation: Number(calibRotation?.value || 0),
+        scale: Number(calibScale?.value || 1)
+      });
+      sincronizarSlidersCalibracao(updated);
+      if (replayData) atualizarMarcadoresReplay();
     };
 
-    if (panZoomLigado) return;
-    panZoomLigado = true;
+    calibOffsetLat?.addEventListener("input", aplicarAjuste);
+    calibOffsetLon?.addEventListener("input", aplicarAjuste);
+    calibRotation?.addEventListener("input", aplicarAjuste);
+    calibScale?.addEventListener("input", aplicarAjuste);
 
-    let arrastando = false;
-    let inicioX = 0;
-    let inicioY = 0;
-
-    mapaPista.addEventListener("pointerdown", e => {
-      if (e.button !== 0 || !document.getElementById("svg-circuito")) return;
-      arrastando = true;
-      inicioX = e.clientX - panX;
-      inicioY = e.clientY - panY;
-      mapaPista.classList.add("arrastando");
-      try { mapaPista.setPointerCapture(e.pointerId); } catch {}
+    calibResetBtn?.addEventListener("click", () => {
+      const resetado = window.PistaCircuitMap?.resetFineTuning();
+      sincronizarSlidersCalibracao(resetado);
+      if (replayData) atualizarMarcadoresReplay();
     });
 
-    mapaPista.addEventListener("pointermove", e => {
-      if (!arrastando) return;
-      panX = e.clientX - inicioX;
-      panY = e.clientY - inicioY;
-      aplicarTransformMapa(false);
+    clearCacheBtn?.addEventListener("click", async () => {
+      await window.OpenF1Cache?.clearCache();
+      raceListCache.clear();
+      replayRaceCache.clear();
+      locationRaceCache.clear();
+      locationWindows.clear();
+      carDataWindows.clear();
+      locationWindowCoverage.clear();
+      atualizarIndicadorCache({ state: "ready", detail: "CACHE LIMPA" });
     });
-
-    const terminarArrasto = () => {
-      if (!arrastando) return;
-      arrastando = false;
-      mapaPista.classList.remove("arrastando");
-    };
-    mapaPista.addEventListener("pointerup", terminarArrasto);
-    mapaPista.addEventListener("pointercancel", terminarArrasto);
-
-    mapaPista.addEventListener("wheel", e => {
-      if (!document.getElementById("svg-circuito")) return;
-      e.preventDefault();
-      const fator = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const novoZoom = Math.min(Math.max(zoomAtual * fator, 0.7), 5);
-      if (novoZoom === zoomAtual) return;
-
-      const rect = mapaPista.getBoundingClientRect();
-      const cx = e.clientX - (rect.left + rect.width / 2);
-      const cy = e.clientY - (rect.top + rect.height / 2);
-      const razao = novoZoom / zoomAtual;
-
-      panX = cx - (cx - panX) * razao;
-      panY = cy - (cy - panY) * razao;
-      zoomAtual = novoZoom;
-      aplicarTransformMapa(false);
-    }, { passive: false });
-  }
-
-  function desenharSvgCircuito(coords, numCurvas, divisoesSetores) {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    coords.forEach(([cx, cy]) => {
-      if (cx < minX) minX = cx;
-      if (cx > maxX) maxX = cx;
-      if (cy < minY) minY = cy;
-      if (cy > maxY) maxY = cy;
-    });
-
-    const largura = 800;
-    const altura = 500;
-    const margem = 50;
-    const escalaX = (largura - margem * 2) / (maxX - minX || 1);
-    const escalaY = (altura - margem * 2) / (maxY - minY || 1);
-    const escala = Math.min(escalaX, escalaY);
-
-    const offsetX = (largura - (maxX - minX) * escala) / 2;
-    const offsetY = (altura - (maxY - minY) * escala) / 2;
-
-    const pontos = coords.map(([cx, cy]) => [
-      offsetX + (cx - minX) * escala,
-      altura - (offsetY + (cy - minY) * escala)
-    ]);
-    pontosCircuitoSvg = pontos;
-
-    const [idx1, idx2] = divisoesSetores || calcularDivisoesPorDistancia(pontos);
-    const pathBase = construirPath(pontos, true);
-    const pathS1 = construirPath(pontos.slice(0, idx1 + 1));
-    const pathS2 = construirPath(pontos.slice(idx1, idx2 + 1));
-    const pathS3 = construirPath([...pontos.slice(idx2), pontos[0]]);
-
-    const curvasDetetadas = detetarCurvas(pontos, largura, altura);
-    const marcadoresCurvas = curvasDetetadas.map(c => `
-      <g class="curva-marcador">
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="10" fill="#14181D" stroke="#F2F4F6" stroke-width="1.5"/>
-        <text x="${c.x.toFixed(1)}" y="${c.y.toFixed(1)}" fill="#F2F4F6" font-size="10" font-weight="800" text-anchor="middle" dominant-baseline="central">${c.numero}</text>
-      </g>
-    `).join("");
-
-    const meta = pontos[0];
-    zoomAtual = 1;
-    panX = 0;
-    panY = 0;
-
-    mapaPista.innerHTML = `
-      <svg id="svg-circuito" viewBox="0 0 ${largura} ${altura}" preserveAspectRatio="xMidYMid meet">
-        <path d="${pathBase}" fill="none" stroke="#262E36" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-        <path id="sector-s1" d="${pathS1}" fill="none" stroke="#E10600" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path id="sector-s2" d="${pathS2}" fill="none" stroke="#2D9CDB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path id="sector-s3" d="${pathS3}" fill="none" stroke="#FACC15" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="${meta[0].toFixed(1)}" cy="${meta[1].toFixed(1)}" r="10" fill="#E10600" stroke="#FFFFFF" stroke-width="3"/>
-        ${marcadoresCurvas}
-        <g id="sector-flags"></g>
-        <g id="driver-markers"></g>
-        <g id="safety-car-marker"></g>
-      </svg>
-    `;
-
-    const curvasFinais = numCurvas ?? (curvasDetetadas.length || null);
-    infoCurvas.textContent = curvasFinais ? `${curvasFinais} curvas` : "-- curvas";
-
-    configurarPanZoom();
-    aplicarTransformMapa(false);
-    atualizarVisualizacaoTraçado();
-    renderizarMarcadoresRastreador();
   }
 
   async function carregarMapaCircuito(circuito, temporada) {
+    configurarControlosMapa();
     const circuitId = circuito.circuitId;
-    const info = INFO_CIRCUITOS[circuitId];
-    let resultado = null;
-    let curvas = info?.curvas ?? null;
+    const circuitConfig = window.CIRCUITS_GEO_CONFIG?.[circuitId] || null;
+    const curvas = circuitConfig?.turns ?? INFO_CIRCUITOS[circuitId]?.curvas ?? null;
+    infoCurvas.textContent = curvas ? `${curvas} curvas` : "-- curvas";
+
+    let bacingerCoords = null;
+    const mapaId = circuitConfig?.bacingerId || MAPA_CIRCUITOS[circuitId];
+    if (mapaId) {
+      try {
+        const geojson = await obterGeojsonCircuito(mapaId);
+        const feature = geojson.features?.at(0);
+        if (feature?.geometry?.coordinates?.length) {
+          bacingerCoords = feature.geometry.coordinates;
+        }
+      } catch (e) {
+        console.warn("GeoJSON auxiliar indisponível:", e);
+      }
+    }
+
+    const sessionStub = {
+      circuit_short_name: circuito.circuitName || circuito.Location?.locality || circuitId,
+      location: circuito.Location?.locality || "",
+      country_name: circuito.Location?.country || ""
+    };
+    window.PistaCircuitMap?.loadCircuit(sessionStub, { circuitConfig, bacingerCoords });
 
     try {
       const sessoes = await obterSessoesCandidatasOpenF1(circuito, temporada);
-      for (const sessao of sessoes.slice(0, 3)) {
-        resultado = await obterCoordenadasSessaoOpenF1(sessao);
-        if (resultado) break;
-      }
-
-      if (!resultado && MAPA_CIRCUITOS[circuitId]) {
-        const geojson = await obterGeojsonCircuito(MAPA_CIRCUITOS[circuitId]);
-        const feature = geojson.features?.at(0);
-        if (feature?.geometry?.coordinates?.length) {
-          resultado = { coords: feature.geometry.coordinates, divisoesSetores: null };
-          curvas = curvas ?? feature.properties?.turns ?? null;
+      for (const sessao of sessoes.slice(0, 2)) {
+        const res = await obterCoordenadasSessaoOpenF1(sessao);
+        if (res?.coords?.length) {
+          const compactLocs = res.coords.map(([x, y], idx) => ({ d: 0, t: idx * 300, x, y }));
+          window.PistaCircuitMap?.setTrackTelemetry({
+            sessionInfo: sessao,
+            trackTelemetry: { locations: compactLocs, carData: [] },
+            laps: [],
+            drivers: [],
+            bacingerCoords
+          });
+          return;
         }
       }
-
-      if (!resultado?.coords) throw new Error("Coordenadas indisponíveis para este circuito");
-      desenharSvgCircuito(resultado.coords, curvas, resultado.divisoesSetores);
     } catch (e) {
       console.error("Erro mapa:", e);
-      pontosCircuitoSvg = [];
-      mapaPista.innerHTML = `<span style="color: var(--muted);">Não foi possível desenhar o traçado da pista.</span>`;
     }
   }
 
@@ -2730,13 +2677,32 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  function definirArcoTemperatura(barraElemento, dotElemento, percentual) {
+    if (!barraElemento) return;
+    const pct = Math.min(100, Math.max(0, Number(percentual) || 0));
+    if (barraElemento.tagName && barraElemento.tagName.toLowerCase() === "path") {
+      barraElemento.style.strokeDashoffset = String(100 - pct);
+      if (dotElemento) {
+        const angleDeg = 150 + (pct / 100) * 240;
+        const rad = (angleDeg * Math.PI) / 180;
+        const cx = 70 + 46 * Math.cos(rad);
+        const cy = 66 + 46 * Math.sin(rad);
+        dotElemento.setAttribute("cx", cx.toFixed(2));
+        dotElemento.setAttribute("cy", cy.toFixed(2));
+      }
+    } else {
+      barraElemento.style.width = `${pct}%`;
+    }
+  }
+
   function atualizarTemperatura(valorElemento, barraElemento, valor, minimo, maximo) {
     if (valor == null || valor === "" || !Number.isFinite(Number(valor))) return;
     const temperatura = Number(valor);
     valorElemento.textContent = `${temperatura.toFixed(1)} °C`;
     const percentual = Math.min(100, Math.max(0, ((temperatura - minimo) / (maximo - minimo)) * 100));
-    barraElemento.style.width = `${percentual}%`;
-    barraElemento.parentElement.setAttribute("aria-valuenow", String(temperatura));
+    const dot = barraElemento === tempArBar ? tempArDot : barraElemento === tempPistaBar ? tempPistaDot : null;
+    definirArcoTemperatura(barraElemento, dot, percentual);
+    barraElemento.parentElement?.parentElement?.setAttribute("aria-valuenow", String(temperatura));
   }
 
   function atualizarHumidade(valor) {
@@ -2773,11 +2739,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const weather = registos.at(-1);
     if (!weather) {
       tempAr.textContent = "-- °C";
-      tempArBar.style.width = "0%";
-      tempArBar.parentElement.setAttribute("aria-valuenow", "0");
+      definirArcoTemperatura(tempArBar, tempArDot, 0);
+      tempArBar.parentElement?.parentElement?.setAttribute("aria-valuenow", "0");
       tempPista.textContent = "-- °C";
-      tempPistaBar.style.width = "0%";
-      tempPistaBar.parentElement.setAttribute("aria-valuenow", "0");
+      definirArcoTemperatura(tempPistaBar, tempPistaDot, 0);
+      tempPistaBar.parentElement?.parentElement?.setAttribute("aria-valuenow", "0");
       humidade.textContent = "-- %";
       humidadeBar.style.width = "0%";
       humidadeBar.parentElement.setAttribute("aria-valuenow", "0");
@@ -2792,11 +2758,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     tempAr.textContent = "-- °C";
-    tempArBar.style.width = "0%";
-    tempArBar.parentElement.setAttribute("aria-valuenow", "0");
+    definirArcoTemperatura(tempArBar, tempArDot, 0);
+    tempArBar.parentElement?.parentElement?.setAttribute("aria-valuenow", "0");
     tempPista.textContent = "-- °C";
-    tempPistaBar.style.width = "0%";
-    tempPistaBar.parentElement.setAttribute("aria-valuenow", "0");
+    definirArcoTemperatura(tempPistaBar, tempPistaDot, 0);
+    tempPistaBar.parentElement?.parentElement?.setAttribute("aria-valuenow", "0");
     humidade.textContent = "-- %";
     humidadeBar.style.width = "0%";
     humidadeBar.parentElement.setAttribute("aria-valuenow", "0");
@@ -2881,6 +2847,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  configurarControlosMapa();
   configurarRastreador();
   configurarConsolaRadio();
   configurarReplay();

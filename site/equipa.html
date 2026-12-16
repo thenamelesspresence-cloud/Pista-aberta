@@ -3,41 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080A">
 <title>Equipa · Pista Aberta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
-<style>
-/* cores base: garantem o fundo escuro mesmo que o equipas.css falhe ou esteja em cache */
-:root{--team:#E10600;--bg:#0B0D10;--panel:#14181D;--panel2:#1B2128;--ink:#F2F4F6;--muted:#9AA4AE;--line:#262E36;color-scheme:dark}
-html,body{background:#0B0D10;color:#F2F4F6}
-</style>
-<link rel="stylesheet" href="equipas.css?v=7">
+<link rel="stylesheet" href="equipa.css?v=8">
 </head>
 <body class="pag-equipa">
 <header class="nav"></header>
 
 <div class="hero-equipa">
-  <div class="wrap">
+  <div class="car-box" id="carro" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <a class="voltar" href="equipas.html">← Todas as equipas</a>
     <div class="logo-box" id="logo"></div>
-    <h1 id="nome"></h1>
-    <div class="car-box" id="carro"></div>
+    <div class="titulo-equipa">
+      <h1 id="nome"></h1>
+      <p class="slogan" id="slogan" hidden></p>
+    </div>
   </div>
 </div>
 
-<main class="wrap">
-  <a class="voltar" href="equipas.html">← Todas as equipas</a>
-
+<main class="wrap conteudo">
   <section class="bloco"><h2>Cartão de identidade</h2><div class="identidade" id="identidade"></div></section>
-  <section class="bloco"><h2>História</h2><div class="painel"><p id="historia"></p></div></section>
+  <section class="bloco"><h2>História</h2><div class="historia-painel"><p id="historia"></p></div></section>
   <section class="bloco"><h2>Pilotos e últimas corridas</h2><div class="pilotos" id="pilotos"></div></section>
-  <section class="bloco"><h2>Confronto direto</h2><div class="painel" id="h2h"><p>A carregar…</p></div></section>
+  <section class="bloco"><h2>Confronto direto</h2><div class="h2h-painel" id="h2h"><p class="carregar">A carregar…</p></div></section>
 </main>
 
-<footer class="rodape"><div class="wrap">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Dados de resultados: API Jolpica (Ergast).</div></footer>
+<footer class="eq-footer">
+  <p class="eq-credits">Site não oficial, sem ligação à Fórmula 1 nem às equipas. Dados de resultados: API Jolpica (Ergast).</p>
+  <div class="eq-footer-inner">
+    <div class="eq-footer-brand"><strong>Pista Aberta</strong><span>Tudo sobre a Fórmula 1</span></div>
+    <span class="eq-f1-mark" aria-label="F1">F1</span>
+    <p>Velocidade · Estratégia · Emoção</p>
+  </div>
+</footer>
 
-<script src="navbar.js"></script>
+<script src="navbar.js?v=3"></script>
 <script src="equipas-data.js?v=8"></script>
-<script src="equipa.js?v=6"></script>
+<script src="equipa.js?v=18"></script>
+<script src="rodape.js"></script>
 </body>
 </html>
